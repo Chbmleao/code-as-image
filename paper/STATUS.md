@@ -13,7 +13,7 @@ excluded), Portuguese, NeurIPS 2025 style with the `final` option.
 | Resumo, 1 Introducao, 5 Discussao, 6 Limitacoes, 7 Conclusao | written; reviewed; fixes applied |
 | Appendix | floats numbered A1, A2, ...; A1, A3, A5 and the captions still todo |
 
-Page budget: the body ends on page 8 with the todos still in. Done: Fig. 3 moved to the appendix,
+Page budget: the body ends on page 8 with the todos still in. Done: Fig. 3 moved to the appendix, Fig. 2 at 85% width, pilot and underscore example cut,
 Tab. 2 written as prose in 5.1, 4.6 trimmed (Claude intervals point to Tab. A4), repeats between
 sections 1, 2 and 6 removed. Any sentence added later needs a cut elsewhere.
 
@@ -35,10 +35,10 @@ here and upload `numbers.tex`, `tables/` and `figures/` again.
 | Issue | Due | Fallback text if it does not arrive |
 |---|---|---|
 | UFM-33 (the DevEval harness items) | done, merged from main 2026-11-26 | The 13 items are excluded (DevEval 846 items); methods 3.5 reports it with its date |
-| UFM-35 (Qwen3.5 9B revises its first code block in image) | 2026-11-28 | Main analysis unchanged; drop the sensitivity todo in 4.1 and keep the limitation on the extraction rule |
-| UFM-36 (CoderUJB Jsoup 93 fails our extraction) | 2026-11-28 | If excluded, CoderUJB goes to 135 items: merge main again and rebuild; no text edit, numbers are macros |
+| UFM-35 (Qwen3.5 9B revises its first code block in image) | done, merged from main 2026-11-26 | Sensitivity sentence in 4.1 and extraction limitation, macros from results/last_block/last_block.json |
+| UFM-36 (CoderUJB Jsoup 93 fails our extraction) | done, merged from main 2026-11-26 | CoderUJB 135 items in 13 projects; methods 3.1 and 3.5 report it |
 | UFM-34 (bonus: hand-read labels checked by a person) | 2026-11-28 | The hand read covers only Sonnet, labels unchecked |
-| UFM-28 (bonus: transcription, reading versus programming) | cutoff 2026-11-28 | "Planned and not concluded", citing the 2026-11-23 deviation |
+| UFM-28 (bonus: transcription, reading versus programming) | blocked 2026-11-26, fallback written | Methods 3.5 and limitations say planned and not finished; a 2026-11-26 decisions entry is not on main yet |
 
 When main is merged, rerun the build: numbers, tables and figures follow the new results. Text
 changes by hand only where a todo is.
@@ -52,10 +52,10 @@ changes by hand only where a todo is.
 - Truong and Koyejo 2026 has no first names or publisher in the notes, so the entry carries surnames
   only.
 
-## Todo list as printed by the build (2026-11-26, all sections drafted, body ends on page 8)
+## Todo list as printed by the build (2026-11-26, after the UFM-35 and UFM-36 merge)
 
 ```
-TODO (13):
+TODO (9):
   sections/appendix.tex:9  Tabela A1: todos os desvios com data (tabela escrita à mão)
   sections/appendix.tex:16  legenda da Tabela A2a: gap por tamanho, pp, IC 95\% agrupado
   sections/appendix.tex:22  legenda da Tabela A2b: diferenças entre tamanhos, pp, IC 95\% agrupado
@@ -64,9 +64,5 @@ TODO (13):
   sections/appendix.tex:50  figura do Claude
   sections/appendix.tex:55  Tabela A5: contaminação
   sections/limitations.tex:12  UFM-34: rótulos da leitura manual checados por pessoa
-  sections/limitations.tex:14  UFM-28: leitura contra programação medida pela transcrição
-  sections/limitations.tex:16  UFM-35: limitação da regra de extração, que corrige o primeiro bloco de código; o Qwen3.5 9B em imagem costuma revisar esse bloco
   sections/methods.tex:29  UFM-34: leitura manual com rótulos checados. Fallback: a leitura manual cobre só o Sonnet
-  sections/methods.tex:30  UFM-28: transcrição, leitura contra programação. Fallback: planejado e não concluído, citando o desvio de 2026-11-23
-  sections/results.tex:7  UFM-35: uma frase de sensibilidade do Qwen3.5 9B regravado com o último bloco de código, se chegar até 28/11; a análise principal não muda
 ```
