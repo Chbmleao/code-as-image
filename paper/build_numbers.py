@@ -47,6 +47,7 @@ CLAUDE_GAPS = "claude/analysis/gaps.json"
 CLAUDE_GLMM = "claude/analysis/glmm.json"
 CLAUDE_CONTAM = "claude/analysis/contamination.json"
 RELIABILITY = "reliability/reliability.json"
+LAST_BLOCK = "last_block/last_block.json"
 LAYOUT = "layout/layout.json"
 DECISIONS = "docs/decisions.md"
 EXCLUDED_DEV = "manifests/excluded/deveval.txt"
@@ -526,6 +527,7 @@ def file_macros(t: Table) -> None:
     t.add("gapGrowthHi", Md(DECISIONS, rerun, r"gaps grow by [\d.]+% to ([\d.]+)% of"), "dec1")
     excluded = J(OPEN_GAPS, "benchmarks", "deveval", "excluded", "count")
     t.add("excludedDev", excluded, "int")
+    t.add("excludedUjb", J(OPEN_GAPS, "benchmarks", "coderujb", "excluded", "count"), "int")
     n_dev = J(OPEN_GAPS, "benchmarks", "deveval", "n_items")
     n_ujb = J(OPEN_GAPS, "benchmarks", "coderujb", "n_items")
     t.add(
@@ -540,6 +542,25 @@ def file_macros(t: Table) -> None:
     )
     t.add("relFits", J(RELIABILITY, "gate", "fits"), "int")
     t.add("relFitsPassed", J(RELIABILITY, "gate", "passed"), "int")
+    # post hoc DevEval regrade on the last code block (docs/decisions.md 2026-11-26)
+    nine = "Qwen3.5 9B"
+    t.add("lastBlockFirstQwenNine", J(LAST_BLOCK, "models", nine, "first_block", "est"), "pp")
+    t.add("lastBlockLastQwenNine", J(LAST_BLOCK, "models", nine, "last_block", "est"), "pp")
+    t.add("lastBlockScopeQwenNine", J(LAST_BLOCK, "tallies", nine, "image", "in_scope"), "int")
+    others = [m for m, _ in OPEN_MODELS + CLAUDE_MODELS if m != nine]
+    t.add(
+        "lastBlockOtherMaxChange",
+        Fn(
+            "100 * max |last_block.est - first_block.est| over the other models",
+            lambda *x: 100 * max(abs(a - b) for a, b in zip(x[::2], x[1::2])),
+            *[
+                J(LAST_BLOCK, "models", m, k, "est")
+                for m in others
+                for k in ("last_block", "first_block")
+            ],
+        ),
+        "dec2",
+    )
     for bench, B in BENCHES:
         floors = [
             J(OPEN_GAPS, "benchmarks", bench, "all_none", c, "no_model_passes") for c, _, _ in SIZES

@@ -212,7 +212,7 @@ def test_derived_macros_are_recomputed_from_the_json(values):
         rows = list(csv.DictReader(f))
     assert values["harnessUnpassable"] == str(sum(r["passed_by_none"] == "True" for r in rows))
     assert values["harnessUnpassable"] == "12"
-    assert values["sizeDiffMinDev"] == "4,1" and values["sizeDiffMaxUjb"] == "8,8"
+    assert values["sizeDiffMinDev"] == "4,1" and values["sizeDiffMaxUjb"] == "8,9"
 
 
 def test_macro_names_are_letters_only_and_unique():
@@ -298,8 +298,8 @@ def test_each_predicate_fails_on_its_own_violation():
 def test_the_claude_contrast_predicate_fails_when_the_lower_limit_is_not_above_zero(tree):
     path = tree / "results" / "claude" / "findings.md"
     text = path.read_text()
-    assert "| CoderUJB | 2.750 | 0.688 | [1.402, 4.098] |" in text
-    path.write_text(text.replace("[1.402, 4.098]", "[-0.402, 4.098]"))
+    assert "| CoderUJB | 2.670 | 0.703 | [1.292, 4.048] |" in text
+    path.write_text(text.replace("[1.292, 4.048]", "[-0.292, 4.048]"))
     res = run_script("build_numbers.py", "--root", str(tree), "--out", str(tree / "out"))
     assert res.returncode != 0
     assert "contrast c has a lower limit above 0" in res.stderr
