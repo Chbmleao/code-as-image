@@ -3,53 +3,120 @@
 \renewcommand{\thetable}{A\arabic{table}}
 \renewcommand{\thefigure}{A\arabic{figure}}
 
+\clearpage
 \section{Desvios do pré-registro}
 \label{app:deviations}
-% A1: todos os desvios com data (decisions.md). Inclui: inclinação dividida por r, saída em tokens e gaps só dos itens marcados (2026-11-16); confiabilidade na escala 0/1 com termos de projeto (2026-11-14); desvios do Claude: sem seed, temperatura 1,0, Opus sempre pensa, regra over_budget, 2 execuções por orçamento, pesos fechados (2026-11-14); regra de descarte, regra da célula curta não construída, razão pela mediana (2026-11-17); layout só com os passos 1 e 5 (2026-11-17); exclusão dos \excludedDev itens do DevEval cuja referência não passa no corretor (2026-11-25); exclusão do Jsoup 93 do CoderUJB pelo mesmo critério (2026-11-26); teste de transcrição e leitura contra programação planejados e não concluídos (2026-11-23, encerrados em 2026-11-26); análise acrescentada: sensibilidade do último bloco no DevEval, depois de ver os gaps, sem mudar número reportado (2026-11-26); leitura manual do modelo aberto com 10 respostas por condição, e não 30 (2026-11-27); e os desvios da seção 3.5.
-\todo{Tabela A1: todos os desvios com data (tabela escrita à mão)}
+% fonte: docs/decisions.md, uma linha por entrada de desvio. Só datas e palavras.
+\begin{table}[!ht]
+  \centering
+  \caption{Desvios do plano de análise congelado, com a data em que cada um foi registrado. Os que mudam uma afirmação do artigo estão na Seção~\ref{sec:desvios}.}
+  \label{tab:deviations}
+  \small
+  \begin{tabular}{lp{0.82\linewidth}}
+    \toprule
+    Data & Desvio \\
+    \midrule
+    13/11/2026 & Execuções por célula: três nos itens do primeiro bloco da coleta e duas nos demais. O plano dizia três em todos. \\
+    14/11/2026 & Confiabilidade ajustada na escala 0/1 de cada execução, e não em logit, com termos de projeto e de modelo por projeto. O coeficiente G é reportado também para a população finita dos cinco modelos, que é o valor citado. \\
+    14/11/2026 & Claude, pré-registrado como extensão exploratória: sem semente, temperatura \claudeTemperature{} (a API não aceita outra), o Opus sempre raciocina antes de responder, resposta do Opus acima do orçamento de resposta dos modelos abertos conta como falha, duas execuções por item por causa do orçamento, família de Holm própria. \\
+    16/11/2026 & Teste de penalidades iguais entre modelos por Wald, e não por razão de verossimilhança. \\
+    16/11/2026 & Inclinação comum reportada também dividida pela correlação entre duas execuções em texto. \\
+    16/11/2026 & Comprimento do contexto só pelas três faixas, sem spline. \\
+    16/11/2026 & Razão de tokens medida nos tokens de prompt da execução 0, pela mediana dos itens, e não tirada de estimativas anteriores. \\
+    16/11/2026 & Log-verossimilhança fora da amostra integrada por Laplace, e não por Monte Carlo, que não estabilizou entre sementes. \\
+    16/11/2026 & Duas checagens exploratórias fora do plano e de qualquer família de multiplicidade: tokens de saída e gaps só dos itens marcados por cópia. \\
+    17/11/2026 & Claude: a regra da célula incompleta não foi construída, porque nenhuma célula ficou incompleta e nenhum item saiu; a razão de tokens usa a mediana por item, e não a média. \\
+    17/11/2026 & Controle de layout só com os passos 1 e 5 do plano; os passos 2 a 4 não foram rodados. \\
+    23/11/2026 & Teste de transcrição rebaixado a bônus e leitura manual de amostras acrescentada. Em 26/11/2026 o teste foi encerrado sem concluir. \\
+    25/11/2026 & Exclusão dos \excludedDev{} itens do DevEval cuja referência não passa no nosso corretor. \\
+    26/11/2026 & Exclusão do item Jsoup 93 do CoderUJB pelo mesmo critério. A causa foi lida no código de extração e não foi confirmada com uma compilação. \\
+    26/11/2026 & Sensibilidade ao último bloco de código no DevEval, acrescentada depois de ver os gaps; não muda número reportado. \\
+    27/11/2026 & Leitura manual do Qwen3.5 27B, com dez respostas por condição. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
-\section{Gaps por tamanho}
+\clearpage
+\section{Gaps por tamanho e intervalos por item}
 \label{app:sizes}
-% A2: gaps por tamanho e diferenças entre tamanhos (sizes, size_diffs).
-\begin{table}[h]
+\begin{table}[!ht]
   \centering
-  \caption{\todo{legenda da Tabela A2a: gap por tamanho, pp, IC 95\% agrupado}}
+  \caption{Gap de cada modelo aberto em cada tamanho de fonte (imagem menos texto, pp), com o IC 95\% agrupado por projeto ou repositório.}
   \label{tab:sizes}
-  \resizebox{\linewidth}{!}{\input{tables/tab_sizes}}
+  \small
+  \input{tables/tab_sizes}
 \end{table}
-\begin{table}[h]
+\begin{table}[!ht]
   \centering
-  \caption{\todo{legenda da Tabela A2b: diferenças entre tamanhos, pp, IC 95\% agrupado}}
+  \caption{Diferença do gap entre dois tamanhos de fonte (pp), com o IC 95\% agrupado. Um valor positivo indica que o modelo perde menos com a fonte maior. Os intervalos são por teste.}
   \label{tab:size-diffs}
-  \resizebox{\linewidth}{!}{\input{tables/tab_size_diffs}}
+  \small
+  \input{tables/tab_size_diffs}
+\end{table}
+\begin{table}[!ht]
+  \centering
+  \caption{IC 95\% pareado por item do gap principal (pp), que trata os itens como independentes. O intervalo agrupado está nas Tabelas~\ref{tab:gaps} e~\ref{tab:claude}.}
+  \label{tab:item-ci}
+  \input{tables/tab_item_ci}
 \end{table}
 
+\clearpage
 \section{Correlação da dificuldade entre condições}
 \label{app:item-corr}
-\begin{figure}[h]
+\begin{figure}[!ht]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_item_corr}
-  \caption{Correlação de Pearson da dificuldade dos itens, em logit, entre texto e cada tamanho de imagem. Os pontos são os valores observados e a faixa clara é o intervalo de 2,5\% a 97,5\% simulado para uma penalidade igual em todo item. Pontos abaixo da faixa indicam que texto e imagem concordam menos do que esse caso prevê.}
+  \caption{Correlação de Pearson da dificuldade dos itens, em logit, entre texto e cada tamanho de imagem. Os pontos são os valores observados e a faixa clara é o intervalo central de 95\% simulado para uma penalidade igual em todo item. Pontos abaixo da faixa indicam que texto e imagem concordam menos do que esse caso prevê.}
   \label{fig:item-corr}
 \end{figure}
 
-\section{Análises secundárias do plano}
+\section{Análises secundárias}
 \label{app:secondary}
-% A3: uma linha por análise: comprimento, scoring, lopo (length, scoring, lopo).
-\todo{Tabela A3: análises secundárias do plano, uma linha cada}
+\begin{table}[!ht]
+  \centering
+  \caption{Análises secundárias dos modelos abertos, uma por linha. A coluna Origem separa o que estava no plano congelado do que foi acrescentado depois. Uma faixa vai do menor ao maior valor entre modelos e tamanhos. Célula vazia: a análise não foi feita nesse benchmark.}
+  \label{tab:secondary}
+  \resizebox{\linewidth}{!}{\input{tables/tab_secondary}}
+\end{table}
 
+\clearpage
 \section{Claude, exploratório}
 \label{app:claude}
-% A4: tabela e figura do Claude (claude gaps).
-\begin{table}[h]
+\begin{table}[!ht]
   \centering
-  \caption{\todo{legenda da Tabela A4: Claude, exploratório}}
+  \caption{Extensão exploratória com os dois modelos Claude, nas mesmas colunas da Tabela~\ref{tab:gaps}. As condições diferem das dos modelos abertos: temperatura \claudeTemperature{}, duas execuções por item e família de Holm própria.}
   \label{tab:claude}
   \resizebox{\linewidth}{!}{\input{tables/tab_claude}}
 \end{table}
-\todo{figura do Claude}
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_claude}
+  \caption{Gap dos dois modelos Claude nos dois benchmarks, com o IC 95\% agrupado. Resultado exploratório. A escala do eixo é diferente da escala da Figura~\ref{fig:gap}.}
+  \label{fig:claude}
+\end{figure}
 
-\section{Contaminação}
+\clearpage
+\section{Contaminação e leitura manual}
 \label{app:contamination}
-% A5: tabela de contaminação (contamination.json).
-\todo{Tabela A5: contaminação}
+\begin{table}[!ht]
+  \centering
+  \caption{Itens marcados por cópia da referência e gap médio dos tamanhos, com todos os itens e sem os marcados (IC 95\% agrupado). Controle é a fração das remoções aleatórias pareadas, com o mesmo número de itens, cuja mudança no gap foi menor ou igual à observada.}
+  \label{tab:contam}
+  \resizebox{\linewidth}{!}{\input{tables/tab_contam}}
+\end{table}
+\begin{table}[!ht]
+  \centering
+  \caption{Rótulos das duas leituras manuais, por condição (Texto e os três tamanhos de fonte, em px). Cada leitura tem dez respostas reprovadas por condição. As duas falsas falhas do Sonnet estão em itens excluídos da análise. Os rótulos foram rascunhados pelo Claude Code e conferidos pelo autor.}
+  \label{tab:hand-read}
+  \input{tables/tab_hand_read}
+\end{table}
+
+\section{Versões e parâmetros}
+\label{app:repro}
+\begin{table}[!ht]
+  \centering
+  \caption{Repositórios e revisões dos modelos e dos dados, e parâmetros de amostragem dos modelos abertos, lidos do arquivo de configuração e do README do repositório.}
+  \label{tab:repro}
+  \small
+  \input{tables/tab_repro}
+\end{table}

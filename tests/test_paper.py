@@ -32,7 +32,7 @@ SOURCE_FILES = [
     "claude/analysis/gaps.json", "claude/analysis/glmm.json", "claude/analysis/contamination.json",
     "reliability/reliability.json", "layout/layout.json", "block1/findings.md", "claude/findings.md",
     "audit/summary.md", "audit/harness_suspects.csv", "audit/hand_read.csv",
-    "audit/hand_read_qwen35_27b.csv", "audit/never_passed_check.csv",
+    "audit/hand_read_qwen35_27b.csv", "audit/never_passed_check.csv", "last_block/last_block.json",
 ]
 
 
@@ -61,6 +61,9 @@ def tree(tmp_path):
     shutil.copy(os.path.join(ROOT, "docs", "decisions.md"), tmp_path / "docs")
     (tmp_path / "manifests" / "excluded").mkdir(parents=True)
     shutil.copy(os.path.join(ROOT, bn.EXCLUDED_DEV), tmp_path / bn.EXCLUDED_DEV)
+    (tmp_path / "configs").mkdir()
+    shutil.copy(os.path.join(ROOT, bn.CONFIG), tmp_path / bn.CONFIG)
+    shutil.copy(os.path.join(ROOT, "README.md"), tmp_path)
     return tmp_path
 
 
@@ -113,7 +116,7 @@ def test_generators_are_byte_identical_across_runs(tmp_path):
             assert res.returncode == 0, res.stderr
     files = sorted(p.relative_to(outs[0]) for p in outs[0].rglob("*") if p.is_file())
     assert [f.name for f in files if f.suffix == ".pdf"] == [
-        "fig_gap.pdf", "fig_item_corr.pdf", "fig_size_tokens.pdf"
+        "fig_claude.pdf", "fig_gap.pdf", "fig_item_corr.pdf", "fig_size_tokens.pdf"
     ]
     assert "numbers.tex" in [f.name for f in files]
     for f in files:
@@ -454,3 +457,132 @@ def test_hand_read_balance_predicate_fails_on_a_moved_row(tree):
     res = run_script("build_numbers.py", "--root", str(tree), "--out", str(tree / "out"))
     assert res.returncode != 0
     assert "both hand reads have 10 answers in each of the 4 conditions" in res.stderr
+
+
+# appendix tables
+
+@pytest.fixture(scope="module")
+def tables():
+    need_results()
+    _, tabs, errors = bn.generate(bn.Sources(ROOT))
+    assert errors == []
+    return tabs
+
+
+def table_row(table, first_cell):
+    (row,) = [ln for ln in table.splitlines() if ln.startswith(first_cell + " &")]
+    return [c.strip() for c in row.removesuffix(r"\\").split("&")]
+
+
+def test_item_interval_table_matches_the_item_macros(tables, values):
+    row = table_row(tables["tab_item_ci"], "Claude Opus 5.5")
+    assert row[1] == f"[{values['gapItemOpusUjbLo']}; {values['gapItemOpusUjbHi']}]"
+    assert len(tables["tab_item_ci"].split(r"\\")) - 2 == len(bn.OPEN_MODELS + bn.CLAUDE_MODELS)
+
+
+def test_hand_read_table_counts_both_csvs(tables, values):
+    row = table_row(tables["tab_hand_read"], "Nome errado")
+    with open(os.path.join(ROOT, "results", "audit", "hand_read.csv"), encoding="utf-8") as f:
+        sonnet = sum(r["label"] == "wrong_name" for r in csv.DictReader(f))
+    assert row[5] == str(sonnet)
+    assert row[10] == values["handReadOpenWrongName"]
+    assert row[7] == values["handReadOpenWrongNameTen"]
+
+
+def test_hand_read_table_refuses_a_label_it_does_not_list(tree):
+    path = tree / "results" / bn.HAND_READ_OPEN
+    path.write_text(path.read_text().replace("wrong_logic", "something_else", 1))
+    with pytest.raises(bn.SourceError, match="something_else"):
+        bn.tab_hand_read(bn.Sources(tree))
+
+
+def test_contamination_table_matches_the_json(tables):
+    src = bn.Sources(ROOT)
+    B = src.json(bn.OPEN_CONTAM)["benchmarks"]["coderujb"]
+    coderujb = tables["tab_contam"].split(r"\midrule")[1]
+    row = table_row(coderujb, "Gemma 4 12B")
+    (g,) = [x for x in B["gaps"] if x["model"] == "Gemma 4 12B" and x["gap"] == "mean"]
+    assert row[1] == str(B["flagged"]["Gemma 4 12B"])
+    assert row[3] == bn.fmt_pp(g["est"])
+
+
+def test_secondary_table_matches_the_macros(tables, values):
+    probit = table_row(tables["tab_secondary"], "Razão dos desvios-padrão, probit")
+    assert probit[1:] == ["plano", values["sdRatioProbitUjb"], values["sdRatioProbitDev"]]
+    lopo = table_row(tables["tab_secondary"], "Gap deixando um projeto de fora (pp)")
+    assert lopo[2:] == [f"{values['lopoMinUjb']} a {values['lopoMaxUjb']}", ""]
+    out = table_row(tables["tab_secondary"], "Tokens de saída, imagem sobre texto")
+    assert out[1] == "fora do plano"
+    assert out[3] == f"{values['outputRatioMinDev']} a {values['outputRatioMaxDev']}"
+
+
+def test_secondary_table_leaves_out_and_names_a_row_with_a_missing_key(tree, capsys):
+    path = tree / "results" / "analysis" / "gaps.json"
+    data = json.loads(path.read_text())
+    del data["benchmarks"]["coderujb"]["lopo"]
+    path.write_text(json.dumps(data))
+    table = bn.tab_secondary(bn.Sources(tree))
+    assert "um projeto de fora" not in table
+    assert "probit" in table
+    assert "Gap deixando um projeto de fora" in capsys.readouterr().err
+
+
+def test_repro_table_reads_the_config_and_the_readme(tables, values):
+    import tomllib
+
+    with open(os.path.join(ROOT, bn.CONFIG), "rb") as f:
+        config = tomllib.load(f)
+    table = tables["tab_repro"]
+    for model in config["models"].values():
+        assert model["repo"] in table
+    assert f"{{temperature}}}} & \\texttt{{\\detokenize{{{config['sampling']['temperature']}}}}}" in table
+    assert values["temperature"] == str(config["sampling"]["temperature"]).replace(".", ",")
+    assert config["claude"]["anthropic_version"] in table
+
+
+def test_repro_table_fails_when_the_readme_loses_a_revision(tree):
+    readme = tree / "README.md"
+    readme.write_text(re.sub(r"`[0-9a-f]{40}`", "`gone`", readme.read_text(), count=1))
+    with pytest.raises(bn.SourceError, match="matched 0 times"):
+        bn.tab_repro(bn.Sources(tree))
+
+
+def test_appendix_predicates_fail_on_their_own_violations():
+    need_results()
+    src = bn.Sources(ROOT)
+    gaps = copy.deepcopy(src.json(bn.OPEN_GAPS))
+    contam = copy.deepcopy(src.json(bn.CLAUDE_CONTAM))
+    gaps["benchmarks"]["coderujb"]["lopo"][0]["left_out"] = "Time"
+    up = bn.size_up_pairs(bn.Sources(ROOT, {bn.OPEN_GAPS: gaps}))
+    up[0]["bh"] = 0.2
+    contam["benchmarks"]["deveval"]["flagged"]["Claude Opus 5.5"] = 10
+    bad = bn.Sources(ROOT, {bn.OPEN_GAPS: gaps, bn.CLAUDE_CONTAM: contam})
+    errors = "\n".join(bn.generate(bad)[2])
+    for sentence in (
+        "all 20 CoderUJB leave-one-project-out gaps",
+        "keep a BH p below 0.05 in the planned family",
+        "more than half of the items are flagged for both Claude models",
+    ):
+        assert sentence in errors, sentence
+
+
+def test_size_up_bh_macro_is_the_largest_of_the_four(values):
+    rows = bn.size_up_pairs(bn.Sources(ROOT))
+    assert len(rows) == 4
+    assert values["sizeUpMaxBh"] == bn.fmt_p(max(r["bh"] for r in rows))
+
+
+# the prose holds no typed result
+
+def test_sections_hold_no_typed_decimal_or_percentage():
+    allowed = re.compile(r"95\\%")
+    hits = []
+    for name in sorted(os.listdir(os.path.join(PAPER, "sections"))):
+        if name == "related.tex":
+            continue
+        with open(os.path.join(PAPER, "sections", name), encoding="utf-8") as f:
+            for n, line in enumerate(f, 1):
+                code = allowed.sub("", bld.uncommented(line))
+                if re.search(r"\d,\d|\d+(\{\})?(~pp|\\%)", code):
+                    hits.append(f"{name}:{n}")
+    assert hits == []

@@ -23,6 +23,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+import tomllib
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 
@@ -53,6 +55,7 @@ LAYOUT = "layout/layout.json"
 DECISIONS = "docs/decisions.md"
 EXCLUDED_DEV = "manifests/excluded/deveval.txt"
 HAND_READ_OPEN = "audit/hand_read_qwen35_27b.csv"
+CONFIG = "configs/experiment.toml"
 
 
 class SourceError(Exception):
@@ -760,7 +763,41 @@ def macros(src: Sources) -> list[Macro]:
     reliability_macros(t)
     file_macros(t)
     results_macros(t)
+    appendix_macros(t)
     return t.rows
+
+
+def appendix_macros(t: Table) -> None:
+    t.add("temperature", Md(CONFIG, "", r"(?m)^temperature = (\d\.\d)$"), "dec1")
+    diffs = [gaps(OPEN_GAPS, bench, "size_diffs") for bench, _ in BENCHES]
+    t.add(
+        "sizeUpMaxBh",
+        Fn(
+            "max(bh) over the 14 px minus 12 px differences with cluster lo > 0",
+            lambda *rows: max(
+                r["bh"]
+                for rs in rows
+                for r in rs
+                if r["pair"] == "image14-image12" and r["cluster"]["lo"] > 0
+            ),
+            *diffs,
+        ),
+        "p",
+    )
+    for bench, B in BENCHES:
+        out = gaps(OPEN_GAPS, bench, "output_tokens")
+        for name, pick in (("Min", min), ("Max", max)):
+            t.add(
+                f"outputRatio{name}{B}",
+                Fn(
+                    f"{name.lower()}(output_tokens[model][size].mean / [model].text.mean)",
+                    lambda o, pick=pick: pick(
+                        m[s]["mean"] / m["text"]["mean"] for m in o.values() for s, _, _ in SIZES
+                    ),
+                    out,
+                ),
+                "dec2",
+            )
 
 
 def up_diffs(rows: list[dict]) -> list[float]:
@@ -860,7 +897,37 @@ def check_floor_smallest(src: Sources) -> bool:
 
 def check_lopo_negative(src: Sources) -> bool:
     rows = src.json(OPEN_GAPS)["benchmarks"]["coderujb"]["lopo"]
-    return len(rows) == 20 and all(r["cluster"]["hi"] < 0 for r in rows)
+    left_out = {r["left_out"] for r in rows}
+    return (
+        len(rows) == 20
+        and left_out == {"Chart", "Closure", "Lang", "Math"}
+        and all(r["cluster"]["hi"] < 0 for r in rows)
+    )
+
+
+def size_up_pairs(src: Sources) -> list[dict]:
+    """The 14 px minus 12 px differences whose cluster interval is above 0."""
+    return [
+        r
+        for bench, _ in BENCHES
+        for r in src.json(OPEN_GAPS)["benchmarks"][bench]["size_diffs"]
+        if r["pair"] == "image14-image12" and r["cluster"]["lo"] > 0
+    ]
+
+
+def check_size_up_bh(src: Sources) -> bool:
+    rows = size_up_pairs(src)
+    return len(rows) == 4 and all(r["bh"] < 0.05 for r in rows)
+
+
+def check_claude_mostly_flagged(src: Sources) -> bool:
+    contam = src.json(CLAUDE_CONTAM)["benchmarks"]
+    gaps = src.json(CLAUDE_GAPS)["benchmarks"]
+    return all(
+        contam[bench]["flagged"][model] > gaps[bench]["n_items"] / 2
+        for bench, _ in BENCHES
+        for model, _ in CLAUDE_MODELS
+    )
 
 
 def check_corr_below(src: Sources) -> bool:
@@ -983,6 +1050,14 @@ def check_open_hand_read(src: Sources) -> bool:
 
 PREDICATES: tuple[tuple[str, Callable[[Sources], bool]], ...] = (
     ("both hand reads have 10 answers in each of the 4 conditions", check_hand_reads_balanced),
+    (
+        "the 4 pairs where 14 px beats 12 px keep a BH p below 0.05 in the planned family",
+        check_size_up_bh,
+    ),
+    (
+        "more than half of the items are flagged for both Claude models in both benchmarks",
+        check_claude_mostly_flagged,
+    ),
     (
         "the Qwen3.5 27B hand read is on analysed items, with no wrong name in text and no extraction label",
         check_open_hand_read,
@@ -1160,6 +1235,240 @@ def _tab_by_model(src, key, field, labels, get_key, keys) -> str:
     return "\n".join(lines)
 
 
+def tab_item_ci(src: Sources) -> str:
+    """Paired item-level interval of every main gap, open models then the Claude models."""
+    header = "Modelo & " + " & ".join(title for title in BENCH_TITLE.values())
+    lines = [TABLE_HEAD.format(spec="lcc", header=header).rstrip("\n")]
+    for i, (gaps_file, models) in enumerate(((OPEN_GAPS, OPEN_MODELS), (CLAUDE_GAPS, CLAUDE_MODELS))):
+        if i:
+            lines.append(r"\midrule")
+        for name, _ in models:
+            cells = []
+            for bench, _ in BENCHES:
+                rows = src.json(gaps_file)["benchmarks"][bench]["main"]
+                (r,) = [x for x in rows if x["model"] == name]
+                cells.append(fmt_ci(fmt_pp(r["item"]["lo"]), fmt_pp(r["item"]["hi"])))
+            lines.append(" & ".join([name, *cells]) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}", ""]
+    return "\n".join(lines)
+
+
+HAND_LABELS = (
+    ("wrong_logic", "Lógica errada"),
+    ("wrong_name", "Nome errado"),
+    ("extraction", "Extração"),
+    ("truncated", "Truncada"),
+    ("false_fail", "Falsa falha"),
+)
+
+
+def tab_hand_read(src: Sources) -> str:
+    """Label counts of the two hand reads by condition; fails on a label the table does not list."""
+    conditions = [c for c, _ in CONDITIONS]
+    reads = [src.rows("audit/hand_read.csv"), src.rows(HAND_READ_OPEN)]
+    known = {label for label, _ in HAND_LABELS}
+    for rows in reads:
+        extra = {r["label"] for r in rows} - known
+        if extra:
+            raise SourceError(f"hand-read labels not in the table: {sorted(extra)}")
+    sizes = ["Texto", *[str(px) for _, _, px in SIZES], "Total"]
+    header = (
+        r"& \multicolumn{5}{c}{Claude Sonnet 5.5} & \multicolumn{5}{c}{Qwen3.5 27B} \\"
+        "\n" + "Rótulo & " + " & ".join(sizes * 2)
+    )
+    lines = [TABLE_HEAD.format(spec="l" + "r" * 10, header=header).rstrip("\n")]
+    for label, title in HAND_LABELS:
+        cells = []
+        for rows in reads:
+            per = Counter(r["condition"] for r in rows if r["label"] == label)
+            cells += [str(per[c]) for c in conditions] + [str(sum(per.values()))]
+        lines.append(" & ".join([title, *cells]) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}", ""]
+    return "\n".join(lines)
+
+
+def tab_contam(src: Sources) -> str:
+    """Flagged items, the mean gap with and without them, and the matched control, per model."""
+    header = (
+        r"Modelo & Itens marcados & Gap, todos (pp) & Gap sem marcados (pp) & IC 95\% & Controle"
+    )
+    lines = [TABLE_HEAD.format(spec="lrrrcr", header=header).rstrip("\n")]
+    for i, (bench, _) in enumerate(BENCHES):
+        B = src.json(OPEN_CONTAM)["benchmarks"][bench]
+        if i:
+            lines.append(r"\midrule")
+        lines.append(rf"\multicolumn{{6}}{{l}}{{\emph{{{BENCH_TITLE[bench]}}}}} \\")
+        for name, _ in OPEN_MODELS:
+            (g,) = [x for x in B["gaps"] if x["model"] == name and x["gap"] == "mean"]
+            lines.append(
+                " & ".join(
+                    [
+                        name,
+                        str(B["flagged"][name]),
+                        fmt_pp(g["all_items"]),
+                        fmt_pp(g["est"]),
+                        fmt_ci(fmt_pp(g["cluster"]["lo"]), fmt_pp(g["cluster"]["hi"])),
+                        plain(B["control"][name]["share_at_or_below"], 3),
+                    ]
+                )
+                + r" \\"
+            )
+    lines += [r"\bottomrule", r"\end{tabular}", ""]
+    return "\n".join(lines)
+
+
+def _rng(values, fmt) -> str:
+    values = list(values)
+    return f"{fmt(min(values))} a {fmt(max(values))}"
+
+
+def _secondary_rows(src: Sources):
+    """(analysis, planned, cell per benchmark); a cell is None where the analysis was not run."""
+    G = {b: src.json(OPEN_GAPS)["benchmarks"][b] for b, _ in BENCHES}
+    M = {b: src.json(OPEN_GLMM)["benchmarks"][b] for b, _ in BENCHES}
+    images = [s for s, _, _ in SIZES]
+
+    def both(fn):
+        return lambda: [fn(b) for b, _ in BENCHES]
+
+    def heldout(b):
+        h = M[b]["heldout"]
+        wins = sum(x["full"] > x["reduced"] for x in h["folds"])
+        return f"{plain(h['diff'], 1)} (EP {plain(h['se'], 1)}); {wins} de {len(h['folds'])}"
+
+    def last_block():
+        models = src.json(LAST_BLOCK)["models"].values()
+        change = (100 * abs(m["last_block"]["est"] - m["first_block"]["est"]) for m in models)
+        return [None, plain(max(change), 1)]
+
+    yield (
+        "Gap por faixa de comprimento (pp)",
+        True,
+        both(lambda b: _rng((r["est"] for r in G[b]["length"]), fmt_pp)),
+    )
+    yield (
+        r"Respostas truncadas, por modelo e condição (\%)",
+        True,
+        both(
+            lambda b: _rng(
+                (c["truncated"] for m in G[b]["scoring"].values() for c in m.values()), fmt_pp
+            )
+        ),
+    )
+    yield (
+        r"Itens que o modelo nunca acerta, em imagem (\%)",
+        True,
+        both(
+            lambda b: _rng(
+                (m[s]["none"] for m in G[b]["floor_ceiling"].values() for s in images), fmt_pp
+            )
+        ),
+    )
+    yield (
+        "Gap deixando um projeto de fora (pp)",
+        True,
+        lambda: [_rng((r["est"] for r in G["coderujb"]["lopo"]), fmt_pp), None],
+    )
+    yield (
+        "Razão dos desvios-padrão, probit",
+        True,
+        both(lambda b: plain(M[b]["probit"]["ratio_probit"], 2)),
+    )
+    yield (
+        "Inclinação comum corrigida, por tamanho",
+        True,
+        both(
+            lambda b: _rng(
+                (M[b]["common_slope"][s]["corrected"] for s in images), lambda x: plain(x, 2)
+            )
+        ),
+    )
+    yield (
+        "Log-verossimilhança fora da amostra; dobras a favor",
+        True,
+        both(heldout),
+    )
+    yield (
+        r"Caracteres de indentação no contexto (\%)",
+        False,
+        both(lambda b: fmt_pp(src.json(LAYOUT)["benchmarks"][b]["share"]["mean"])),
+    )
+    yield (
+        "Tokens de saída, imagem sobre texto",
+        False,
+        both(
+            lambda b: _rng(
+                (
+                    m[s]["mean"] / m["text"]["mean"]
+                    for m in G[b]["output_tokens"].values()
+                    for s in images
+                ),
+                lambda x: plain(x, 2),
+            )
+        ),
+    )
+    yield ("Maior mudança do gap com o último bloco de código (pp)", False, last_block)
+
+
+def tab_secondary(src: Sources) -> str:
+    """One row per secondary analysis; a row whose source key is missing is left out and named."""
+    header = "Análise & Origem & " + " & ".join(BENCH_TITLE[b] for b, _ in BENCHES)
+    lines = [TABLE_HEAD.format(spec="llcc", header=header).rstrip("\n")]
+    for title, planned, cells in _secondary_rows(src):
+        try:
+            values = cells()
+        except KeyError as e:
+            print(f"tab_secondary: row left out, missing key {e}: {title}", file=sys.stderr)
+            continue
+        origin = "plano" if planned else "fora do plano"
+        lines.append(" & ".join([title, origin, *[v or "" for v in values]]) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}", ""]
+    return "\n".join(lines)
+
+
+def tt(text: str) -> str:
+    return rf"\texttt{{\detokenize{{{text}}}}}"
+
+
+def tab_repro(src: Sources) -> str:
+    """Model snapshots, sampling and dataset revisions, from the config and the README tables."""
+    config = tomllib.loads(src.text(CONFIG))
+    readme = src.text("README.md")
+
+    def one(pattern: str) -> str:
+        hits = re.findall(pattern, readme)
+        if len(hits) != 1:
+            raise SourceError(f"README.md: /{pattern}/ matched {len(hits)} times, expected 1")
+        return hits[0]
+
+    rows = []
+    for model in config["models"].values():
+        revision = one(rf"\| `{re.escape(model['repo'])}` \| `([0-9a-f]{{40}})` \|")
+        rows.append((tt(model["repo"]), tt(revision[:12])))
+    claude = config["claude"]
+    ids = one(r"\| Claude \| `(claude-[a-z0-9-]+)` and `(claude-[a-z0-9-]+)`, API version")
+    rows.append((" e ".join(tt(i) for i in ids), "API " + tt(claude["anthropic_version"])))
+    rows.append(
+        (
+            tt("ZHENGRAN/code_ucb_complete"),
+            tt(one(r"`ZHENGRAN/code_ucb_complete` at `([0-9a-f]+)`")),
+        )
+    )
+    rows.append(
+        (tt("github.com/seketeam/DevEval"), tt(one(r"github\.com/seketeam/DevEval at `([0-9a-f]+)`")))
+    )
+    rows.append((tt("LJ0815/DevEval"), tt(one(r"`LJ0815/DevEval` at `([0-9a-f]+)`"))))
+    sampling, exp = config["sampling"], config["experiment"]
+    for key in ("temperature", "top_p", "top_k", "min_p", "repetition_penalty"):
+        rows.append((tt(key), tt(str(sampling[key]))))
+    for key in ("max_tokens", "max_model_len", "image_limit", "seed"):
+        rows.append((tt(key), tt(str(exp[key]))))
+    lines = [TABLE_HEAD.format(spec="ll", header="Item & Revisão ou valor").rstrip("\n")]
+    lines += [f"{a} & {b} " + r"\\" for a, b in rows]
+    lines += [r"\bottomrule", r"\end{tabular}", ""]
+    return "\n".join(lines)
+
+
 def generate(src: Sources) -> tuple[str, dict[str, str], list[str]]:
     errors: list[str] = []
     for sentence, check in PREDICATES:
@@ -1197,6 +1506,11 @@ def generate(src: Sources) -> tuple[str, dict[str, str], list[str]]:
         ("tab_claude", lambda: tab_models(src, CLAUDE_GAPS, CLAUDE_GLMM, CLAUDE_MODELS, False)),
         ("tab_sizes", lambda: tab_sizes(src)),
         ("tab_size_diffs", lambda: tab_size_diffs(src)),
+        ("tab_item_ci", lambda: tab_item_ci(src)),
+        ("tab_hand_read", lambda: tab_hand_read(src)),
+        ("tab_contam", lambda: tab_contam(src)),
+        ("tab_secondary", lambda: tab_secondary(src)),
+        ("tab_repro", lambda: tab_repro(src)),
     ):
         try:
             tables[name] = build()

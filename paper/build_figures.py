@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 
 BENCHES = ("coderujb", "deveval")
+CLAUDE_MODELS = ("Claude Sonnet 5.5", "Claude Opus 5.5")
 BENCH_LABEL = {"coderujb": "CoderUJB (Java)", "deveval": "DevEval (Python)"}
 COLOR = {"coderujb": "#2468c8", "deveval": "#e0662e"}
 MODEL_COLORS = ("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00")
@@ -80,9 +81,9 @@ def main_row(gaps: dict, bench: str, model: str) -> dict:
     return r
 
 
-def fig_gap(gaps: dict):
-    """Gap per open model and the mean of models, both benchmarks, cluster interval."""
-    names = list(gaps["settings"]["models"])
+def fig_gap(gaps: dict, names=None, mean=True, xlim=(-46, 4), step=10, height=2.0):
+    """Gap per model and, for the open models, their mean; both benchmarks, cluster interval."""
+    names = names or list(gaps["settings"]["models"])
     rows = [
         (
             n,
@@ -93,10 +94,10 @@ def fig_gap(gaps: dict):
         )
         for n in names
     ]
-    rows.append(("Média dos modelos", {b: gaps["benchmarks"][b]["pooled"] for b in BENCHES}))
-    xlim = (-46, 4)
+    if mean:
+        rows.append(("Média dos modelos", {b: gaps["benchmarks"][b]["pooled"] for b in BENCHES}))
     off = {"coderujb": -0.17, "deveval": 0.17}
-    fig, ax = plt.subplots(figsize=(WIDTH, 2.3))
+    fig, ax = plt.subplots(figsize=(WIDTH, height))
     for y, (_, by_bench) in enumerate(rows):
         for b, r in by_bench.items():
             lo, est, hi = (pp(r[k]) for k in ("lo", "est", "hi"))
@@ -104,12 +105,13 @@ def fig_gap(gaps: dict):
             ax.plot([lo, hi], [y + off[b]] * 2, color=COLOR[b], lw=1.8, solid_capstyle="round")
             ax.plot(est, y + off[b], "o", color=COLOR[b], ms=4.6, mec="white", mew=0.6)
     ax.set_yticks(range(len(rows)), [label for label, _ in rows])
-    ax.get_yticklabels()[-1].set_fontweight("bold")
+    if mean:
+        ax.get_yticklabels()[-1].set_fontweight("bold")
+        ax.axhline(len(rows) - 1.5, color=GRID, lw=0.8)
     ax.set_ylim(len(rows) - 0.45, -0.55)
     ax.set_xlim(*xlim)
     ax.axvline(0, color="#4a5563", lw=0.8)
-    ax.axhline(len(rows) - 1.5, color=GRID, lw=0.8)
-    ax.xaxis.set_major_locator(MultipleLocator(10))
+    ax.xaxis.set_major_locator(MultipleLocator(step))
     ax.xaxis.set_major_formatter(comma)
     ax.grid(axis="x", color=GRID, lw=0.6)
     ax.set_axisbelow(True)
@@ -234,7 +236,11 @@ def main(argv: list[str] | None = None) -> int:
     setup_matplotlib()
     gaps = load(args.root, "analysis/gaps.json")
     glmm = load(args.root, "analysis/glmm.json")
+    claude = load(args.root, "claude/analysis/gaps.json")
     figs = {
+        "fig_claude": fig_gap(
+            claude, names=CLAUDE_MODELS, mean=False, xlim=(-12, 2), step=2, height=1.3
+        ),
         "fig_gap": fig_gap(gaps),
         "fig_size_tokens": fig_size_tokens(gaps),
         "fig_item_corr": fig_item_corr(glmm),
