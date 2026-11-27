@@ -141,10 +141,11 @@ Runs on: **laptop** (committed files only), **laptop + R** (the `codeimg-glmm` e
 | `results/last_block/last_block.json`, `findings.md` | `last_block.py report` | laptop |
 | `results/smoke/checks.json`, `cost.json`, `cost.md`, `*.collected.jsonl` | `scripts/check_smoke.py`, `scripts/cost_estimate.py`, `codeimg collect` | cluster |
 | `results/block1/findings.md`, `results/full/findings.md`, `results/full/run_log.md` | written by hand | |
+| `paper/numbers.tex`, `paper/tables/tab_*.tex`, `paper/figures/fig_*.pdf`, `paper/out/paper.pdf` | `paper/build.py` (`--overleaf` also fills `paper/out/overleaf/`) | laptop, 2 s with a warm tectonic cache |
 
-The paper's tables and figures (`paper/build_figures.py` for `fig_gap.pdf`, `fig_item_corr.pdf`
-and `fig_size_tokens.pdf`, `paper/build_numbers.py` for `numbers.tex`, `paper/build.py` for the
-PDF) are on the paper branch `paper/base`, not on main yet. `studies/pilot/`, `studies/model_panel/`
+`paper/build.py` runs `paper/build_numbers.py` and `paper/build_figures.py` first, then tectonic
+(`/opt/homebrew/bin/tectonic`); the first tectonic run downloads its TeX files. `paper/out/` is
+not committed. `studies/pilot/`, `studies/model_panel/`
 and `benchmarks/` have their own READMEs for what each of their scripts writes.
 
 ## Versions
@@ -300,5 +301,8 @@ The pipeline stages, each reading the previous one's files:
 Apache-2.0 (`LICENSE`), for the code and documents written for this project. Not covered: JetBrains
 Mono (`src/codeimg/assets/` and `studies/pilot/fonts/`, SIL OFL, `OFL.txt` beside it), the banner
 fonts (`deliverables/banner/fonts/`, each with its license file), the UFMG and PPGCC logos
-(`deliverables/banner/assets/`), HumanEval (`studies/pilot/HumanEval.jsonl.gz`, MIT), and the
-benchmark code quoted in `benchmarks/*/results/`, which keeps the license of its source.
+(`deliverables/banner/assets/`), HumanEval (`studies/pilot/HumanEval.jsonl.gz`, MIT), the
+benchmark code quoted in `benchmarks/*/results/`, which keeps the license of its source, the
+NeurIPS 2025 style file (`paper/neurips_2025.sty`, from the NeurIPS 2025 call for papers, which
+states no license), and `paper/plainnat-pt.bst` (natbib's `plainnat.bst` with one change noted
+in its first line, LPPL).
