@@ -37,7 +37,7 @@ here and upload `numbers.tex`, `tables/` and `figures/` again.
 | UFM-33 (the DevEval harness items) | done, merged from main 2026-11-26 | The 13 items are excluded (DevEval 846 items); methods 3.5 reports it with its date |
 | UFM-35 (Qwen3.5 9B revises its first code block in image) | done, merged from main 2026-11-26 | Sensitivity sentence in 4.1 and extraction limitation, macros from results/last_block/last_block.json |
 | UFM-36 (CoderUJB Jsoup 93 fails our extraction) | done, merged from main 2026-11-26 | CoderUJB 135 items in 13 projects; methods 3.1 and 3.5 report it |
-| UFM-34 (bonus: hand-read labels checked by a person) | 2026-11-28 | The hand read covers only Sonnet, labels unchecked |
+| UFM-34 (hand read of one open model) | done, merged from main 2026-11-27 | Methods 3.5 and limitations report both reads (Sonnet, Qwen3.5 27B), labels drafted by Claude Code and not checked by a person; 10 per condition instead of 30 is a dated deviation |
 | UFM-28 (bonus: transcription, reading versus programming) | stopped 2026-11-26, fallback written | Methods 3.5 and limitations say planned and not finished, citing the 2026-11-23 and 2026-11-26 decisions entries |
 
 When main is merged, rerun the build: numbers, tables and figures follow the new results. Text
@@ -52,10 +52,10 @@ changes by hand only where a todo is.
 - Truong and Koyejo 2026 has no first names or publisher in the notes, so the entry carries surnames
   only.
 
-## Todo list as printed by the build (2026-11-26, after the UFM-35 and UFM-36 merge)
+## Todo list as printed by the build (2026-11-27, after the UFM-34 merge)
 
 ```
-TODO (9):
+TODO (7):
   sections/appendix.tex:9  Tabela A1: todos os desvios com data (tabela escrita à mão)
   sections/appendix.tex:16  legenda da Tabela A2a: gap por tamanho, pp, IC 95\% agrupado
   sections/appendix.tex:22  legenda da Tabela A2b: diferenças entre tamanhos, pp, IC 95\% agrupado
@@ -63,6 +63,4 @@ TODO (9):
   sections/appendix.tex:46  legenda da Tabela A4: Claude, exploratório
   sections/appendix.tex:50  figura do Claude
   sections/appendix.tex:55  Tabela A5: contaminação
-  sections/limitations.tex:12  UFM-34: rótulos da leitura manual checados por pessoa
-  sections/methods.tex:29  UFM-34: leitura manual com rótulos checados. Fallback: a leitura manual cobre só o Sonnet
 ```
