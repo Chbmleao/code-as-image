@@ -32,7 +32,7 @@ SOURCE_FILES = [
     "claude/analysis/gaps.json", "claude/analysis/glmm.json", "claude/analysis/contamination.json",
     "reliability/reliability.json", "layout/layout.json", "block1/findings.md", "claude/findings.md",
     "audit/summary.md", "audit/harness_suspects.csv", "audit/hand_read.csv",
-    "audit/never_passed_check.csv",
+    "audit/hand_read_qwen35_27b.csv", "audit/never_passed_check.csv",
 ]
 
 
@@ -421,3 +421,36 @@ def test_hand_read_kept_counts_the_rows_off_the_exclusion_list():
     want = sum(r["id"] not in out for r in rows)
     assert src.value(bn.CsvNotIn("audit/hand_read.csv", "id", bn.EXCLUDED_DEV)) == want
     assert want < len(rows)
+
+
+def test_open_hand_read_macros_count_the_csv_and_match_the_summary(values):
+    src = bn.Sources(ROOT)
+    rows = src.rows(bn.HAND_READ_OPEN)
+    names = [r for r in rows if r["label"] == "wrong_name"]
+    assert values["handReadOpenAnswers"] == str(len(rows)) == "40"
+    assert values["handReadOpenWrongName"] == str(len(names)) == "12"
+    assert values["handReadOpenWrongNameTen"] == "8"
+    assert values["handReadOpenFalseFails"] == "1"
+    line = "False fails: 1 of 40, 2.5% (exact 95% CI 0.1% to 13.2%)."
+    assert line in src.text("audit/summary.md")
+    assert [values[f"handReadOpen{k}"] for k in ("Pct", "CiLo", "CiHi")] == ["2,5", "0,1", "13,2"]
+    assert values["handReadKeptFalseFails"] == "0"
+
+
+def test_open_hand_read_predicates_fail_on_a_wrong_name_in_text(tree):
+    path = tree / "results" / bn.HAND_READ_OPEN
+    text = path.read_text()
+    assert ",text,1,error,truncated," in text
+    path.write_text(text.replace(",text,1,error,truncated,", ",text,1,error,wrong_name,", 1))
+    res = run_script("build_numbers.py", "--root", str(tree), "--out", str(tree / "out"))
+    assert res.returncode != 0
+    assert "no wrong name in text" in res.stderr
+
+
+def test_hand_read_balance_predicate_fails_on_a_moved_row(tree):
+    path = tree / "results" / bn.HAND_READ_OPEN
+    text = path.read_text()
+    path.write_text(text.replace(",text,1,error,truncated,", ",image10,1,error,truncated,", 1))
+    res = run_script("build_numbers.py", "--root", str(tree), "--out", str(tree / "out"))
+    assert res.returncode != 0
+    assert "both hand reads have 10 answers in each of the 4 conditions" in res.stderr

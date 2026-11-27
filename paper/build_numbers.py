@@ -18,6 +18,7 @@ import json
 import math
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -51,6 +52,7 @@ LAST_BLOCK = "last_block/last_block.json"
 LAYOUT = "layout/layout.json"
 DECISIONS = "docs/decisions.md"
 EXCLUDED_DEV = "manifests/excluded/deveval.txt"
+HAND_READ_OPEN = "audit/hand_read_qwen35_27b.csv"
 
 
 class SourceError(Exception):
@@ -517,6 +519,20 @@ def file_macros(t: Table) -> None:
     t.add("handReadAnswers", Csv("audit/hand_read.csv"), "int")
     # the audit samples were drawn from the 859 DevEval items, before the 2026-11-25 exclusion
     t.add("handReadKept", CsvNotIn("audit/hand_read.csv", "id", EXCLUDED_DEV), "int")
+    # the open-model read (2026-11-27) was drawn after the exclusion, from the analysed items
+    t.add("handReadOpenAnswers", Csv(HAND_READ_OPEN), "int")
+    for name, label in (
+        ("handReadOpenFalseFails", "false_fail"),
+        ("handReadOpenWrongLogic", "wrong_logic"),
+        ("handReadOpenWrongName", "wrong_name"),
+        ("handReadOpenTruncated", "truncated"),
+    ):
+        t.add(name, Csv(HAND_READ_OPEN, (("label", label),)), "int")
+    t.add(
+        "handReadOpenWrongNameTen",
+        Csv(HAND_READ_OPEN, (("label", "wrong_name"), ("condition", "image10"))),
+        "int",
+    )
     rerun = "2026-11-25: the 13"
     t.add(
         "handReadFalseFailsKept",
@@ -615,6 +631,18 @@ def file_macros(t: Table) -> None:
         ("handReadCiHi", r"\(exact 95% CI [\d.]+% to ([\d.]+)%\)", "dec1"),
     ):
         t.add(name, Md(summary, "Hand read", pattern), fmt)
+    open_read = "Hand read: cyankiwi/Qwen3.5-27B"
+    for name, pattern in (
+        ("handReadOpenPct", r"^False fails: \d+ of \d+, ([\d.]+)% \(exact"),
+        ("handReadOpenCiLo", r"^False fails: .*\(exact 95% CI ([\d.]+)% to "),
+        ("handReadOpenCiHi", r"^False fails: .*\(exact 95% CI [\d.]+% to ([\d.]+)%\)"),
+    ):
+        t.add(name, Md(summary, open_read, pattern), "dec1")
+    t.add(
+        "handReadKeptFalseFails",
+        Md(summary, open_read, r"^On the same 846-item base, claude-sonnet-5-5 .*: (\d+) of \d+, "),
+        "int",
+    )
     va, checklist, checks = "docs/validity_audit.md", "2. Book 13.5 checklist", "6. New checks"
     for name, pattern in (
         ("checklistYes", r"^Count: Yes (\d+) \("),
@@ -936,7 +964,29 @@ def check_hand_read_false_fails_excluded(src: Sources) -> bool:
     )
 
 
+def check_hand_reads_balanced(src: Sources) -> bool:
+    conditions = {"text", "image10", "image12", "image14"}
+    for rel in ("audit/hand_read.csv", HAND_READ_OPEN):
+        per = Counter(r["condition"] for r in src.rows(rel))
+        if set(per) != conditions or set(per.values()) != {10}:
+            return False
+    return True
+
+
+def check_open_hand_read(src: Sources) -> bool:
+    rows = src.rows(HAND_READ_OPEN)
+    out = src.ids(EXCLUDED_DEV)
+    names_in_text = [r for r in rows if r["label"] == "wrong_name" and r["condition"] == "text"]
+    extraction = [r for r in rows if r["label"] == "extraction"]
+    return not names_in_text and not extraction and all(r["id"] not in out for r in rows)
+
+
 PREDICATES: tuple[tuple[str, Callable[[Sources], bool]], ...] = (
+    ("both hand reads have 10 answers in each of the 4 conditions", check_hand_reads_balanced),
+    (
+        "the Qwen3.5 27B hand read is on analysed items, with no wrong name in text and no extraction label",
+        check_open_hand_read,
+    ),
     (
         "every harness suspect passed by none of the 7 is in the DevEval exclusion list",
         check_harness_suspects_excluded,
