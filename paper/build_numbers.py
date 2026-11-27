@@ -625,7 +625,7 @@ def file_macros(t: Table) -> None:
         t.add(name, Md(va, checklist, pattern), "int")
     t.add("harnessShrinkPct", Md(va, checks, r"about (\d+\.\d+)% of its size"), "dec1")
     t.add("underspecifiedItems", Md(va, checks, r"^- (\d+) are under-specified"), "int")
-    t.add("underspecifiedOf", Md(va, checks, r"Of (\d+) drawn, 9 are labeled"), "int")
+    t.add("underspecifiedOf", Md(va, checks, r"Of the (\d+), 9 are labeled"), "int")
     b1, why = "block1/findings.md", "Why image answers fail"
     t.add("nameErrorGrowthPoints", Md(b1, why, r"missing names grow by (\d+) points"), "int")
     t.add("nameErrorNearCopies", Md(b1, why, r"About (\d+) DevEval image answers"), "int")
