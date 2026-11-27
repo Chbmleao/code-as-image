@@ -3,6 +3,109 @@
 Newest first. Each entry says what was decided and why, so a settled question is not reopened by
 accident. The current plan is `docs/methodology.md`; this file explains how it got there.
 
+## 2026-11-27: the analysis logic moves into the package
+
+- **The analysis code lives in `src/codeimg/analysis/`.** The scripts loaded each other by file
+  path and `scripts/analysis.py` mixed inputs, statistics, markdown and figures in one module.
+  Each script with a command line stays at its path as a five-line entry point, so every command
+  in the README and every `scripts/...` literal the reports print stays true, and the committed
+  results are byte for byte the same. Function bodies moved unchanged.
+- **The finished one-off studies go under `studies/`**: the pilot and the model panel. Nothing in
+  `src/`, `scripts/` or `results/` reads them, and the model panel runs only from its flat copy on
+  the cluster (CLUSTER.md).
+- **The banner and the presentations go under `deliverables/`**, the things made to be shown
+  rather than run. `deliverables/banner/build.py` still reads `results/` from the repo root.
+- **Not a layout by study stage.** Moving `scripts/`, `analysis/`, `benchmarks/` or `results/`
+  would change the paths the generated reports print, so the bytes of `results/` would change.
+
+Old and new paths:
+
+| Old path | New path |
+|---|---|
+| `scripts/resample.py` | `src/codeimg/analysis/resample.py` |
+| `scripts/analysis_stats.py` | `src/codeimg/analysis/stats.py` |
+| `scripts/dstudy.py`, `full_table.py`, `glmm_cells.py`, `reliability.py` | `src/codeimg/analysis/` under the same name; the script is the entry point |
+| `scripts/analysis.py`: grid, config and input readers | `src/codeimg/analysis/inputs.py` |
+| `scripts/analysis.py`: `scores`, `mean`, `differences`, `test_row`, `adjust`, `pooled`, `bucket_of`, `check_lengths`, `spread` | `src/codeimg/analysis/stats.py` |
+| `scripts/analysis.py`: copy flags and the matched random removal | `src/codeimg/analysis/contamination.py` |
+| `scripts/analysis.py`: gaps, Claude gaps and ranks | `src/codeimg/analysis/gaps.py` |
+| `scripts/analysis.py`: reply measures | `src/codeimg/analysis/replies.py` |
+| `scripts/analysis.py`: figures | `src/codeimg/analysis/figures.py` |
+| `scripts/analysis.py`: findings markdown | `src/codeimg/analysis/report.py` |
+| `scripts/analysis.py`: the subcommands and `main` | `src/codeimg/analysis/cli.py`; the script is the entry point |
+| `pilot` | `studies/pilot/` |
+| `model_panel` | `studies/model_panel/` |
+| `banner` | `deliverables/banner/` |
+| `presentations` | `deliverables/presentations/` |
+
+## 2026-11-26: license, and the replies stay off the repo
+
+For the code repo deliverable (UFM-15).
+
+- **The repo is public under Apache-2.0** (`LICENSE`). It covers the code and documents written
+  for the project. The fonts, the banner logos, HumanEval and the benchmark code quoted in
+  `benchmarks/*/results/` keep their own licenses (README, License).
+- **The model replies are not distributed.** Neither the CoderUJB dataset on Hugging Face nor the
+  DevEval GitHub repo declares a license, and the replies quote their code, as do the prompts
+  and page images, which were never committed. The committed results hold ids, verdicts and
+  counts. The reply folders keep their `MANIFEST.sha256` (entry below), so the six outputs that
+  need the replies (the contamination files, the Claude gaps and `replies.json`) can be checked
+  against the exact inputs by anyone who gets the folders from us.
+- **`scratch/contamination/` gets a rebuild script** (`scripts/contamination_inputs.py`) instead
+  of a copy. It checks each file against the sha256 the results used. DevEval goes through
+  `deveval.py` at `bd045fc`, the main run's version: with the UFM-33 span and re-indent fix, 16
+  Claude answers and 9 references come out different.
+- **Where the public inputs come from, checked on 2026-11-26.** Each file below was downloaded
+  again and compared with the main run's input; all match.
+
+  | Input | Source and revision | sha256 |
+  |---|---|---|
+  | CoderUJB parquet | HF `ZHENGRAN/code_ucb_complete` at `78cb042ad6abab321de85fe159f0c65b8aa47d36` | `38db89f4bd41a45c7644642b02474d055cf87309dd2cfe9a8e6099784b4fa412` |
+  | CoderUJB `items.jsonl` | `make_items.py` on that parquet | `46a002dc1b4479eec0c03e8ea569cde602a50eff42ae1a36f4029a8067abee80` |
+  | CoderUJB prompts | `make_prompts.py` on the parquet and `gold_pass_ids.txt` | `35a539f0...` (`results/full/run_log.md`) |
+  | DevEval `data.jsonl` | `data.tar.gz` of `seketeam/DevEval` at `02e768c172171fc17c96e5366381232cab77d6c4` | `f3e52e7e3bec871fa185661a10b07f00135c3b49a0b4fc357834b3b3daab6178` |
+  | DevEval prompts | `Experiments/prompt/local_infilling/gpt-4-1106_prompt.jsonl`, same commit | `cc3b88ed...` (`results/full/run_log.md`) |
+  | DevEval `Source_Code.tar.gz` | HF `LJ0815/DevEval` at `16ff740d87f5fa97567d6dffd4bcbf299231211c` | `c7e501a0a812197d227fee189740bc22a323011d2251e46d53e4bb854af4555f` |
+
+  With these files in place of `scratch/ufm7`, `scripts/contamination_inputs.py` writes all 8
+  files with the expected sha256. The layout control's run time, 1,243 s on the laptop, is from
+  the UFM-30 report of 2026-11-18; it was not rerun.
+
+## 2026-11-26: checksum manifests for the laptop-only inputs
+
+Two inputs of committed results exist only on the laptop and are not copied anywhere else (UFM-37).
+Each folder now has a `MANIFEST.sha256` (one `sha256  path` line per file, checked with
+`shasum -a 256 -c MANIFEST.sha256` from inside the folder) and a `VERIFY.tsv` (path, line count
+for jsonl files, sha256).
+
+| Folder | What it holds | Files | sha256 of `MANIFEST.sha256` |
+|---|---|---|---|
+| `~/UFMG/ufm9-claude/` | every Claude reply, requests and page images (1.3 GB); input of `results/claude/` | 9861 | `baecd9932b9a21ad33aa7950cdaa588fd43d30b5d9326d3647963666e60bb528` |
+| `scratch/contamination/` | the copy-check input of `results/analysis/contamination*.json` and the Claude gaps (74 MB) | 8 | `4132ec13aff8c4c37446ff22b25cb50560fef4eff0b4dcd5043e849137862fd8` |
+
+- The Claude replies cannot be regenerated (temperature 1.0, no seed), so the manifest is the only
+  way to show the files the results were computed from have not changed.
+- The 8 contamination files match the earlier list in `scratch/ufm33/contamination_sha256.txt`.
+- `~/UFMG/ufm9-open/` already had both files, from the copy off the cluster.
+
+## 2026-11-26: the transcription test is stopped
+
+The transcription test (UFM-12), and with it reading vs coding (UFM-28), will not finish before
+the paper is due (2026-11-30). This settles the bonus rule of 2026-11-23 early: the paper reports
+the test as planned in methods 3.3 and not finished.
+
+- **Why.** Every cluster GPU we can use failed again on 2026-11-26. On medusa4 the GPU failed
+  under Mistral Small 3.2 24B (job 92682, 08:53) and then under Qwen3.5 27B (92928, 08:59);
+  medusa5 and medusa6 fail every probe, and medusa3 is drained ("gpu fell off the bus"). Another
+  user's jobs now hold both medusa4 GPUs for about 2 days.
+- **Where it stopped.** Two of the five models have complete generations: Qwen2.5-VL 7B and
+  Qwen3.5 9B. On DevEval the other three stopped at 4735 (Qwen3.5 27B), 2523 (Mistral) and 1275
+  (Gemma 4 12B) of 5154 rows each.
+- **The partial work stays on branch `transcription-tests`** (the stage, the scorer and
+  `results/transcription/run_notes.md`) and does not go to main.
+- **Methods are left as written** (lines 196, 212 to 218 and 393 to 394). The only evidence on
+  misreading stays the exploratory block-1 check in `results/block1/findings.md`.
+
 ## 2026-11-26: last-block sensitivity regrade of DevEval
 
 A post hoc sensitivity analysis, added after the main gaps were seen (UFM-35). It changes nothing
@@ -126,7 +229,7 @@ methods 3.3, logged here as the freezing rule there asks.
 
 - **The transcription test (UFM-12) and reading vs coding (UFM-28) are a bonus.** They go into the
   paper only if UFM-28 is done by 2026-11-28. If not, the paper says they were planned and not
-  finished. Methods promised them in three places, left as written: line 196 (the item:condition
+  finished (superseded on 2026-11-26: the test is stopped). Methods promised them in three places, left as written: line 196 (the item:condition
   evidence is "strongest if" the items with the largest penalties are the ones the transcription
   test shows were misread), lines 212 to 218 ("Reading vs coding failures") and the addendum,
   lines 393 to 394. Without them the item:condition evidence rests on the variance component, the
@@ -142,9 +245,10 @@ methods 3.3, logged here as the freezing rule there asks.
 - **Test-bug check: 10 of the 18 items no model passes.** Of the 285 items no open model passes in
   any condition (31 CoderUJB, 254 DevEval), the gold solution passed all 285 in the gold run and a
   Claude model passes 267, which shows their tests can be passed. The 10 are drawn from the 18 left
-  (1 CoderUJB, 17 DevEval). The check reads the requirement, the reference, the gold time against
-  the grader budget and the models' answers; it does not regrade and does not see the test
-  bodies, which are on /snfs2.
+  (1 CoderUJB, 17 DevEval) (superseded on 2026-11-25 and 2026-11-26: 13 of the 18 are excluded; on
+  the analysed items the counts are 272 and 5). The check reads the requirement, the reference, the
+  gold time against the grader budget and the models' answers; it does not regrade and does not see
+  the test bodies, which are on /snfs2.
 - **The 12 DevEval items the harness check flags stay in, for now** (superseded on 2026-11-25:
   confirmed and excluded, with a 13th). The check (`audit_sample.py
   harness`, `results/audit/harness_suspects.csv`) finds 12 items no answer seems able to pass:
@@ -152,7 +256,8 @@ methods 3.3, logged here as the freezing rule there asks.
   inside the signature, and 3 in `alembic/testing/env.py`, where re-indenting shifts column-0
   string lines. They have not been regraded, so the cause is not confirmed, and every reported
   number still includes them. They shrink each DevEval gap by about 1.4% of its size and are
-  reported as a limitation (`docs/validity_audit.md`, section 6).
+  reported as a limitation (`docs/validity_audit.md`, section 6) (superseded on 2026-11-25:
+  excluded instead; the rerun moved the 5 open models' DevEval gaps by 0.8% to 1.5% of their size).
 - `scripts/audit_sample.py` draws both samples with seed 20261123 and counts the labels;
   `results/audit/` holds the ids, the labels and the counts, never reply text. The answers are in
   `docs/validity_audit.md`.

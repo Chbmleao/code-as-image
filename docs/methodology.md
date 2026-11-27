@@ -1,10 +1,10 @@
 # Methods
 
-The written plan behind the methodology presentation (`presentations/methodology.pdf`). Section
-numbers follow the course's detailed-plan template. Last revised on Nov 5, 2026. The reasons for
-each revision are in `docs/decisions.md`, and the book and literature notes it draws on are in
-`docs/notes/`. The analysis is frozen against this text before any image-condition answer is
-graded (see "Reporting and freezing" in 3.3).
+The written plan behind the methodology presentation (`deliverables/presentations/methodology.pdf`).
+Section numbers follow the course's detailed-plan template. Last revised on Nov 5, 2026. The reasons
+for each revision are in `docs/decisions.md`, and the book and literature notes it draws on are in
+`docs/notes/`. The analysis is frozen against this text before any image-condition answer is graded
+(see "Reporting and freezing" in 3.3).
 
 ## 3. Methods
 
@@ -36,12 +36,12 @@ The task part is the benchmark's own text, unchanged, so it is identical in all 
 only the form of the context varies. This matches how context-to-image tools are used (the request
 stays text, the context becomes image), and it keeps "finding the task" out of the gap: in the Oct 5
 rebuilt pilot, image answers mostly completed the wrong function, and the failures went away once
-the prompt named it (pilot/README.md). On 30 calibration items per benchmark the task part is a
-median of 3 to 4% of the prompt (about 150 to 180 tokens, at most 12%), estimated from its share of
-characters. The fixed sentence, "The code context for this task is in the images. In the images, ⏎
-marks a line break.", opens every image-condition prompt and is identical for every item. Each
-context code block is replaced by its pages in place, so in DevEval the pages of the code above and
-below the target sit under their own headers, as the text prompt has them.
+the prompt named it (studies/pilot/README.md). On 30 calibration items per benchmark the task part
+is a median of 3 to 4% of the prompt (about 150 to 180 tokens, at most 12%), estimated from its
+share of characters. The fixed sentence, "The code context for this task is in the images. In the
+images, ⏎ marks a line break.", opens every image-condition prompt and is identical for every item.
+Each context code block is replaced by its pages in place, so in DevEval the pages of the code above
+and below the target sit under their own headers, as the text prompt has them.
 
 Images are rendered packed in JetBrains Mono: lines flow across rows of 616 px with a visible newline
 marker, and leading spaces are kept, so indentation survives. Pages are 616 px wide and at most
@@ -374,10 +374,11 @@ runs, then the mean over items).
   tokens, they are added to input_tokens.
 - 7-model line, shown beside the 5-model results in the same tables: the model x condition test
   (6 df), item order correlations, the item x condition variance with checks 1 and 2, and the rank
-  table with rank intervals and pair swap probabilities from the `scripts/resample.py` draws. In
-  this line every model uses runs 0 and 1 only, so the design is balanced; the 5-model numbers
-  keep all runs. An item with a Claude cell short of 2 scored runs leaves this line for every
-  model in that condition (all four conditions for delta_mb), and the count is reported.
+  table with rank intervals and pair swap probabilities from the
+  `src/codeimg/analysis/resample.py` draws. In this line every model uses runs 0 and 1 only, so
+  the design is balanced; the 5-model numbers keep all runs. An item with a Claude cell short of
+  2 scored runs leaves this line for every model in that condition (all four conditions for
+  delta_mb), and the count is reported.
   Contamination flags in this line and for the Claude gaps come from all text runs of the other 6
   models; the 5-model results keep the flags from the other 4.
 - Open vs closed. Per benchmark, in the 7-model GLMM: c = (1/2) sum over the Claude models of P_m

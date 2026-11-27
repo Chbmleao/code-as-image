@@ -1,10 +1,11 @@
 """Build the presentation banner (UFM-16) from the result files on main.
 
-    uv run python banner/build.py
+    uv run python deliverables/banner/build.py
 
-Writes banner/out/banner.pdf (A4, vector, scales to A1/A0), banner/out/banner_60x90.pdf (2:3, scales
-to a 60 x 90 cm print) and a PNG of each. Every number on the page is read from results/ here; the
-template only holds wording. Needs Google Chrome (or CHROME=/path/to/chrome) and pdftoppm.
+Writes deliverables/banner/out/banner.pdf (A4, vector, scales to A1/A0),
+deliverables/banner/out/banner_60x90.pdf (2:3, scales to a 60 x 90 cm print) and a PNG of each.
+Every number on the page is read from results/ here; the template only holds wording. Needs Google
+Chrome (or CHROME=/path/to/chrome) and pdftoppm.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from matplotlib import font_manager
 from matplotlib.ticker import FuncFormatter, MultipleLocator
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
+ROOT = HERE.parents[1]
 RESULTS = ROOT / "results"
 FONTS = HERE / "fonts"
 ASSETS = HERE / "assets"
@@ -47,7 +48,7 @@ GRID = "#dde3ea"
 # Design facts that no result file holds as a number, with where they are stated.
 SIZES_PX = (10, 12, 14)  # docs/methodology.md 3.1, Conditions
 OPEN_TEMPERATURE = 0.7  # docs/decisions.md, Claude addendum (open models at 0.7)
-LINE_RUNS = 2  # scripts/analysis.py: the 7-model line uses runs 0 and 1 of every model
+LINE_RUNS = 2  # src/codeimg/analysis/inputs.py: the 7-model line uses runs 0 and 1 of every model
 GLMM_FORMULA = (
     "cbind(k, n - k) ~ model * condition + (1 | item) + (1 | item:model) + (1 | item:condition)"
     " + (1 | project) + (1 | project:condition) + (1 | cell)"

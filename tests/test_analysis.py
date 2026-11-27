@@ -1,5 +1,4 @@
 import copy
-import importlib.util
 import json
 import os
 import random
@@ -9,13 +8,17 @@ import pytest
 from conftest import ROOT, need
 
 from codeimg import config
+from codeimg.analysis import cli
+from codeimg.analysis import contamination as ctm
+from codeimg.analysis import figures as figs
+from codeimg.analysis import gaps as gp
+from codeimg.analysis import inputs as inp
+from codeimg.analysis import reliability as rel
+from codeimg.analysis import replies as rpl
+from codeimg.analysis import report as rpt
+from codeimg.analysis import resample as rs
+from codeimg.analysis import stats as st
 from codeimg.answers import answer_key
-
-_spec = importlib.util.spec_from_file_location("analysis",
-                                               os.path.join(ROOT, "scripts", "analysis.py"))
-an = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(an)
-rel, rs = an.rel, an.rs
 
 CONDS = ["text", "image10", "image12", "image14"]
 SIXTH = "toy/Model-6"
@@ -39,10 +42,10 @@ def toy(models, passes, projects):
 
 def test_model_set_follows_the_config_with_new_models_last():
     cfg = config.load()
-    assert an.model_set(cfg) == list(rel.ds.NAMES)
+    assert inp.model_set(cfg) == list(rel.ds.NAMES)
     cfg = copy.deepcopy(cfg)
     cfg["models"] = {"six": {"repo": SIXTH}, **cfg["models"]}
-    assert an.model_set(cfg) == list(rel.ds.NAMES) + [SIXTH]
+    assert inp.model_set(cfg) == list(rel.ds.NAMES) + [SIXTH]
 
 
 def test_each_item_weighs_the_same_and_the_gap_is_image_minus_text():
@@ -50,18 +53,18 @@ def test_each_item_weighs_the_same_and_the_gap_is_image_minus_text():
     passes = {"A": {"text": [1, 1, 0], **{c: [0, 0, 0] for c in CONDS[1:]}},
               "B": {"text": [0, 0], **{c: [1, 1] for c in CONDS[1:]}}}
     rows, items, parts = toy([m], passes, {"A": "p", "B": "q"})
-    data = an.load_benchmark("deveval", rows, items, [m], CONDS, parts)
-    y = an.scores(data)
-    d = an.differences(y[m], CONDS[1:], "text")
+    data = inp.load_benchmark("deveval", rows, items, [m], CONDS, parts)
+    y = st.scores(data)
+    d = st.differences(y[m], CONDS[1:], "text")
     # item A loses 2/3, item B gains 1; pooling the 5 answers instead would give 0
     assert d == pytest.approx([-2 / 3, 1])
-    assert an.mean(d) == pytest.approx(1 / 6)
+    assert st.mean(d) == pytest.approx(1 / 6)
 
 
 def test_pooled_interval_is_the_mean_gap_per_draw():
     d = {"m1": [-1, 0, -0.5, 1, -1, 0], "m2": [0, -0.5, -1, -1, 0.5, 0]}
     groups = [[0, 1], [2], [3, 4, 5]]
-    got = an.pooled(d, groups, "toy-seed", 200)
+    got = st.pooled(d, groups, "toy-seed", 200)
     per_draw = []
     for idx in rs.cluster_draws(groups, 200, "toy-seed"):
         per_draw.append(sum(sum(d[m][j] for j in idx) / len(idx) for m in d) / 2)
@@ -73,19 +76,19 @@ def test_pooled_interval_is_the_mean_gap_per_draw():
 
 def test_length_buckets_are_half_open():
     buckets = [[2000, 4000], [4000, 8000], [8000, 12000]]
-    assert an.bucket_of(2000, buckets) == 0
-    assert an.bucket_of(3999, buckets) == 0
-    assert an.bucket_of(4000, buckets) == 1
-    assert an.bucket_of(11999, buckets) == 2
+    assert st.bucket_of(2000, buckets) == 0
+    assert st.bucket_of(3999, buckets) == 0
+    assert st.bucket_of(4000, buckets) == 1
+    assert st.bucket_of(11999, buckets) == 2
     for n in (1999, 12000):
         with pytest.raises(ValueError, match="outside every length bucket"):
-            an.bucket_of(n, buckets)
+            st.bucket_of(n, buckets)
 
 
 def _six_model_inputs(tmp_path):
     cfg = copy.deepcopy(config.load())
     cfg["models"]["six"] = {"repo": SIXTH}
-    models = an.model_set(cfg)
+    models = inp.model_set(cfg)
     inputs, dstudy = {}, {"rows": []}
     for b in ("coderujb", "deveval"):
         ids = [f"{b}{k}" for k in range(8)]
@@ -103,21 +106,21 @@ def _six_model_inputs(tmp_path):
         rows = [row(m, i, c, r, rng.random() < 0.5, b, 3000 + 1000 * k if c == "text" else 1500)
                 for j, m in enumerate(models) for k, (i, _, n) in enumerate(items)
                 for c in CONDS for r in range(n)]
-        parts = an.grid_parts(b, cfg, models, str(tmp_path), str(tmp_path / "dstudy.json"))
-        data = an.load_benchmark(b, rows, items, models, CONDS, parts)
+        parts = inp.grid_parts(b, cfg, models, str(tmp_path), str(tmp_path / "dstudy.json"))
+        data = inp.load_benchmark(b, rows, items, models, CONDS, parts)
         out[b] = (data, {i: 3000 + 1000 * k for k, i in enumerate(ids)})
     return cfg, out
 
 
 def test_a_sixth_model_runs_through_gaps_and_prep(tmp_path):
     cfg, inputs = _six_model_inputs(tmp_path)
-    rep = an.gaps_report(cfg, inputs, n_boot=50)
+    rep = gp.gaps_report(cfg, inputs, n_boot=50)
     assert rep["settings"]["models"][-1] == SIXTH
     holm = [r["holm"] for v in rep["benchmarks"].values() for r in v["main"]]
     assert len(holm) == 12 and None not in holm
     assert [r["model"] for r in rep["benchmarks"]["deveval"]["main"]][-1] == SIXTH
-    rows = an.answer_rows(inputs["deveval"][0])
-    assert {r[0] for r in rows} == set(an.model_set(cfg))
+    rows = inp.answer_rows(inputs["deveval"][0])
+    assert {r[0] for r in rows} == set(inp.model_set(cfg))
     assert len(rows) == 6 * 4 * (3 * 3 + 5 * 2)
 
 
@@ -126,7 +129,7 @@ def test_an_incomplete_grid_fails():
     passes = {"A": {c: [1, 0] for c in CONDS}, "B": {c: [0, 1] for c in CONDS}}
     rows, items, parts = toy([m], passes, {"A": "p", "B": "q"})
     with pytest.raises(ValueError, match="expected grid"):
-        an.load_benchmark("deveval", rows[1:], items, [m], CONDS, parts)
+        inp.load_benchmark("deveval", rows[1:], items, [m], CONDS, parts)
 
 
 def test_a_model_without_rows_fails():
@@ -134,7 +137,7 @@ def test_a_model_without_rows_fails():
     passes = {"A": {c: [1, 0] for c in CONDS}}
     rows, items, parts = toy([m], passes, {"A": "p"})
     with pytest.raises(ValueError, match="no rows for"):
-        an.load_benchmark("deveval", rows, items, [m, other], CONDS, parts)
+        inp.load_benchmark("deveval", rows, items, [m, other], CONDS, parts)
 
 
 def test_an_item_without_a_prompt_count_fails(tmp_path):
@@ -142,14 +145,14 @@ def test_an_item_without_a_prompt_count_fails(tmp_path):
     data, lengths = inputs["deveval"]
     del lengths[data["items"][0]]
     with pytest.raises(ValueError, match="no prompt count"):
-        an.gaps_report(cfg, {"deveval": (data, lengths)}, n_boot=10)
+        gp.gaps_report(cfg, {"deveval": (data, lengths)}, n_boot=10)
 
 
 @pytest.fixture(scope="module")
 def real():
     need(os.path.join(ROOT, "results", "full", "deveval.collected.jsonl"))
     cfg = config.load()
-    return cfg, an.read_inputs(cfg, an.FULL)
+    return cfg, inp.read_inputs(cfg, inp.FULL)
 
 
 def test_rates_match_the_reliability_results(real):
@@ -157,14 +160,14 @@ def test_rates_match_the_reliability_results(real):
     with open(os.path.join(ROOT, "results", "reliability", "reliability.json")) as f:
         rel_rates = json.load(f)["benchmarks"]
     for b, (data, _) in inputs.items():
-        y = an.scores(data)
+        y = st.scores(data)
         sizes = data["conditions"][1:]
         for m in data["models"]:
-            rate = {c: an.mean(y[m][c]) for c in data["conditions"]}
-            rate["image"] = an.mean([rate[c] for c in sizes])
+            rate = {c: st.mean(y[m][c]) for c in data["conditions"]}
+            rate["image"] = st.mean([rate[c] for c in sizes])
             for c, v in rate.items():
-                assert v == pytest.approx(rel_rates[b]["rates"][c][an.name(m)], abs=5e-7)
-            gap = an.mean(an.differences(y[m], sizes, "text"))
+                assert v == pytest.approx(rel_rates[b]["rates"][c][inp.name(m)], abs=5e-7)
+            gap = st.mean(st.differences(y[m], sizes, "text"))
             assert gap == pytest.approx(rate["image"] - rate["text"], abs=1e-12)
 
 
@@ -176,11 +179,11 @@ def test_items_and_draws_are_the_reliability_ones(real):
         assert data["items"] == [i for i, _, _ in rel.design(b) if i not in gone]
         assert sorted(data["excluded"]) == sorted(gone)
         groups = rel.ds.clusters(b, data["items"], dict(zip(data["items"], data["projects"])))
-        d = {m: an.differences(an.scores(data)[m], data["conditions"][1:], "text")
+        d = {m: st.differences(st.scores(data)[m], data["conditions"][1:], "text")
              for m in data["models"]}
-        got = an.pooled(d, groups, f"{rs.SEED}-{b}", 20)
+        got = st.pooled(d, groups, f"{rs.SEED}-{b}", 20)
         draws = rs.cluster_draws(groups, 20, f"{rs.SEED}-{b}")
-        per = sorted(an.mean([an.mean([d[m][j] for j in idx]) for m in d]) for idx in draws)
+        per = sorted(st.mean([st.mean([d[m][j] for j in idx]) for m in d]) for idx in draws)
         assert (got["lo"], got["hi"]) == (rel.quantile(per, 0.025), rel.quantile(per, 0.975))
 
 
@@ -188,7 +191,7 @@ def test_only_another_models_text_copy_flags_an_item():
     m1, m2 = list(rel.ds.NAMES)[:2]
     copies = {(m1, "A", 0): True, (m1, "A", 1): False, (m2, "A", 0): False,
               (m2, "B", 1): True, (m1, "C", 0): False}
-    flags = an.flags_of([m1, m2], ["A", "B", "C", "D"], copies)
+    flags = ctm.flags_of([m1, m2], ["A", "B", "C", "D"], copies)
     # m1's own copy of A flags A for m2 only; D has no answer at all (no_code) and is not flagged
     assert flags == {m1: {"B"}, m2: {"A"}}
 
@@ -200,59 +203,59 @@ def test_a_graded_text_answer_without_a_reply_fails():
     for r in rows:
         if r["id"] == "B" and r["condition"] == "text" and r["run"] == 0:
             r["reason"] = "no_code"
-    data = an.load_benchmark("deveval", rows, items, [m], CONDS, parts)
+    data = inp.load_benchmark("deveval", rows, items, [m], CONDS, parts)
     copies = {(m, "A", 0): False, (m, "A", 1): False, (m, "B", 1): False}
-    an.check_answers("deveval", data, copies)
+    ctm.check_answers("deveval", data, copies)
     del copies[(m, "A", 1)]
     with pytest.raises(ValueError, match="1 graded text answer"):
-        an.check_answers("deveval", data, copies)
+        ctm.check_answers("deveval", data, copies)
 
 
 def test_matched_removals_draw_from_the_pool_by_bin():
     bins = [(k % 3, 0) for k in range(30)]
     flagged = [0, 1, 3, 4]
     pool = set(range(30)) - set(flagged) - {2}
-    draws, short = an.matched_removals(flagged, bins, pool, 200, "toy")
+    draws, short = ctm.matched_removals(flagged, bins, pool, 200, "toy")
     assert short == {}
     for dr in draws:
         assert len(dr) == len(set(dr)) == 4
         assert set(dr) <= pool
         assert sorted(bins[j] for j in dr) == sorted(bins[j] for j in flagged)
-    assert draws == an.matched_removals(flagged, bins, pool, 200, "toy")[0]
-    assert draws != an.matched_removals(flagged, bins, pool, 200, "other")[0]
+    assert draws == ctm.matched_removals(flagged, bins, pool, 200, "toy")[0]
+    assert draws != ctm.matched_removals(flagged, bins, pool, 200, "other")[0]
 
 
 def test_a_short_bin_draws_what_it_has_and_says_so():
     bins = [(0, 0)] * 3 + [(1, 0)] * 3
-    draws, short = an.matched_removals([0, 1], bins, {2, 3}, 5, "toy")
+    draws, short = ctm.matched_removals([0, 1], bins, {2, 3}, 5, "toy")
     assert short == {"(0, 0)": 1}
     assert all(dr == [2] for dr in draws)
 
 
 def test_equal_groups_break_ties_by_id():
-    assert an.equal_groups([1, 1, 1, 1, 0, 0], ["f", "e", "d", "c", "b", "a"], 3) == [2, 2, 1, 1, 0,
-                                                                                        0]
+    assert ctm.equal_groups([1, 1, 1, 1, 0, 0], ["f", "e", "d", "c", "b", "a"], 3) == [
+        2, 2, 1, 1, 0, 0]
 
 
 def test_contamination_needs_the_glmm_modes(tmp_path):
     with pytest.raises(ValueError, match="run analysis/glmm_main.R first"):
-        an.read_item_modes(str(tmp_path / "glmm_item_model.csv"))
+        ctm.read_item_modes(str(tmp_path / "glmm_item_model.csv"))
 
 
 def test_report_names_the_command_of_a_missing_input(tmp_path):
     (tmp_path / "gaps.json").write_text("{}")
     with pytest.raises(ValueError, match="glmm.json is missing: run analysis/glmm_main.R first"):
-        an.read_report_inputs(str(tmp_path))
+        rpt.read_report_inputs(str(tmp_path))
     (tmp_path / "glmm.json").write_text("{}")
     with pytest.raises(ValueError, match="run scripts/analysis.py contamination first"):
-        an.read_report_inputs(str(tmp_path))
+        rpt.read_report_inputs(str(tmp_path))
 
 
 def test_report_formats_points_and_missing_values():
-    assert an.pp(-0.316585) == "-31.7"
-    assert an.pp(0.540441, False) == "54.0"
-    assert an.interval(None, None) == "n/a"
-    assert an.pval(None) == "n/a" and an.pval(3.38e-06) == "3.38e-06"
+    assert rpt.pp(-0.316585) == "-31.7"
+    assert rpt.pp(0.540441, False) == "54.0"
+    assert rpt.interval(None, None) == "n/a"
+    assert rpt.pval(None) == "n/a" and rpt.pval(3.38e-06) == "3.38e-06"
 
 
 def test_output_lengths_cover_every_run():
@@ -261,8 +264,8 @@ def test_output_lengths_cover_every_run():
     rows, items, parts = toy([m], passes, {"A": "p", "B": "q"})
     for k, r in enumerate(r for r in rows if r["condition"] == "text"):
         r["output_tokens"] = 10 * (k + 1)
-    data = an.load_benchmark("deveval", rows, items, [m], CONDS, parts)
-    got = an.output_lengths(data)[an.name(m)]
+    data = inp.load_benchmark("deveval", rows, items, [m], CONDS, parts)
+    got = gp.output_lengths(data)[inp.name(m)]
     assert got["text"]["mean"] == pytest.approx(25)
     assert got["text"]["median"] == rel.quantile([10, 20, 30, 40], 0.5)
     assert got["image10"]["mean"] == 50
@@ -276,18 +279,18 @@ def test_flagged_items_get_their_own_gap(tmp_path):
               if r["condition"] == "text"}
     copies[(models[0], items[0], 0)] = True
     modes = {"deveval": {(m, i): float(k) for m in models for k, i in enumerate(items)}}
-    rep = an.contamination_report({"deveval": (data, lengths)}, {"deveval": copies}, modes,
-                                  n_draws=5)
+    rep = ctm.contamination_report({"deveval": (data, lengths)}, {"deveval": copies}, modes,
+                                   n_draws=5)
     rows = rep["benchmarks"]["deveval"]["flagged_only"]
     # the copying model's own items are not flagged for it, so it gets no row
-    assert [r["model"] for r in rows] == [an.name(m) for m in models[1:]]
-    y = an.scores(data)[models[1]]
-    d = an.differences(y, CONDS[1:], "text")
+    assert [r["model"] for r in rows] == [inp.name(m) for m in models[1:]]
+    y = st.scores(data)[models[1]]
+    d = st.differences(y, CONDS[1:], "text")
     r = rows[0]
     assert (r["n"], r["est"]) == (1, pytest.approx(d[0]))
     assert r["text_flagged"] == pytest.approx(y["text"][0])
-    assert r["text_rest"] == pytest.approx(an.mean(y["text"][1:]))
-    assert r["gap_rest"] == pytest.approx(an.mean(d[1:]))
+    assert r["text_rest"] == pytest.approx(st.mean(y["text"][1:]))
+    assert r["gap_rest"] == pytest.approx(st.mean(d[1:]))
 
 
 CLAUDE = ["cl/one", "cl/two"]
@@ -305,10 +308,10 @@ def claude_row(m, i, c, r, passed):
 def line_fixture(monkeypatch, open_pass, claude_pass):
     """Items A to D; open models have 3 runs on A and 2 elsewhere, Claude 2 runs everywhere.
     open_pass[m] and claude_pass[m] give each model's verdict for text and for the image sizes."""
-    opens = an.model_set(LINE_CFG)
+    opens = inp.model_set(LINE_CFG)
     items = [(i, "p" if i in "AB" else "q", 3 if i == "A" else 2) for i in "ABCD"]
     parts = [(["A"], dict.fromkeys(opens, 3)), (["B", "C", "D"], dict.fromkeys(opens, 2))]
-    monkeypatch.setattr(an, "grid_parts", lambda b, cfg, models: parts)
+    monkeypatch.setattr(inp, "grid_parts", lambda b, cfg, models: parts)
     open_rows = [row(m, i, c, r, open_pass[m][c != "text"]) for m in opens
                  for i, _, n in items for c in CONDS for r in range(n)]
     claude_rows = [claude_row(m, i, c, r, claude_pass[m][c != "text"]) for m in CLAUDE
@@ -317,7 +320,7 @@ def line_fixture(monkeypatch, open_pass, claude_pass):
 
 
 def plain_fixture(monkeypatch):
-    opens = an.model_set(LINE_CFG)
+    opens = inp.model_set(LINE_CFG)
     return line_fixture(monkeypatch, dict.fromkeys(opens, (1, 0)), dict.fromkeys(CLAUDE, (0, 1)))
 
 
@@ -325,35 +328,35 @@ def test_the_all_set_adds_the_claude_models_in_config_order():
     cfg = config.load()
     claude = [v["model"] for v in config.claude_models(cfg).values()]
     assert claude == ["claude-sonnet-5-5", "claude-opus-5-5"]
-    assert an.model_set(cfg, "all") == list(rel.ds.NAMES) + claude
-    assert an.model_set(cfg) == list(rel.ds.NAMES)
-    assert [an.name(m) for m in claude] == ["Claude Sonnet 5.5", "Claude Opus 5.5"]
-    assert an.name(SIXTH) == SIXTH
+    assert inp.model_set(cfg, "all") == list(rel.ds.NAMES) + claude
+    assert inp.model_set(cfg) == list(rel.ds.NAMES)
+    assert [inp.name(m) for m in claude] == ["Claude Sonnet 5.5", "Claude Opus 5.5"]
+    assert inp.name(SIXTH) == SIXTH
 
 
 def test_the_all_set_needs_a_claude_table():
     cfg = {k: v for k, v in LINE_CFG.items() if k != "claude"}
     with pytest.raises(ValueError, match=r"needs the \[claude\] table"):
-        an.model_set(cfg, "all")
+        inp.model_set(cfg, "all")
 
 
 def test_the_line_keeps_runs_0_and_1_of_every_model(monkeypatch):
     open_rows, claude_rows, items = plain_fixture(monkeypatch)
-    data = an.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
-    assert data["models"] == an.model_set(LINE_CFG) + CLAUDE
+    data = inp.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
+    assert data["models"] == inp.model_set(LINE_CFG) + CLAUDE
     assert data["dropped"] == [] and data["items"] == list("ABCD")
     assert all(len(ys) == 2 for m in data["models"] for c in CONDS for ys in data["cells"][m][c])
-    assert {r[4] for r in an.answer_rows(data)} == {0, 1}
+    assert {r[4] for r in inp.answer_rows(data)} == {0, 1}
     # the copy check still sees run 2 of the open models
     assert any(r["run"] == 2 for r in data["rows"])
 
 
 def test_a_claude_null_seed_passes_and_an_open_seed_mismatch_fails(monkeypatch):
     open_rows, claude_rows, items = plain_fixture(monkeypatch)
-    an.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
+    inp.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
     open_rows[0]["seed"] = None
     with pytest.raises(ValueError, match="seed_not_run"):
-        an.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
+        inp.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
 
 
 @pytest.mark.parametrize("change, problem", [
@@ -364,23 +367,23 @@ def test_a_claude_null_seed_passes_and_an_open_seed_mismatch_fails(monkeypatch):
 def test_a_claude_grid_problem_fails(monkeypatch, change, problem):
     open_rows, claude_rows, items = plain_fixture(monkeypatch)
     with pytest.raises(ValueError, match=problem):
-        an.load_line("deveval", open_rows, change(claude_rows), items, LINE_CFG)
+        inp.load_line("deveval", open_rows, change(claude_rows), items, LINE_CFG)
 
 
 def test_a_null_verdict_other_than_a_request_error_fails(monkeypatch):
     open_rows, claude_rows, items = plain_fixture(monkeypatch)
     claude_rows[0]["passed"] = None
     with pytest.raises(ValueError, match="null_passed"):
-        an.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
+        inp.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
 
 
 def test_a_request_error_drops_its_item_from_every_condition_and_model(monkeypatch):
     open_rows, claude_rows, items = plain_fixture(monkeypatch)
     r = next(r for r in claude_rows if (r["id"], r["condition"]) == ("B", "image12"))
     r.update(passed=None, reason="request_error")
-    data = an.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
+    data = inp.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
     assert data["dropped"] == ["B"] and data["items"] == ["A", "C", "D"]
-    assert {i for _, i, *_ in an.answer_rows(data)} == {"A", "C", "D"}
+    assert {i for _, i, *_ in inp.answer_rows(data)} == {"A", "C", "D"}
     assert "B" in data["all_items"]
 
 
@@ -390,11 +393,11 @@ def test_fewer_than_two_items_left_fails(monkeypatch):
         if r["id"] != "A" and r["run"] == 0 and r["condition"] == "text":
             r.update(passed=None, reason="request_error")
     with pytest.raises(ValueError, match="1 item"):
-        an.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
+        inp.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
 
 
 def test_line_ranks_and_swaps_match_a_known_order(monkeypatch):
-    opens = an.model_set(LINE_CFG)
+    opens = inp.model_set(LINE_CFG)
     # text order: opens[0] > CLAUDE[0] > CLAUDE[1] = opens[1]; image order reversed for the first
     # two, so that pair swaps in every draw and the tied pair counts half
     open_rows, claude_rows, items = line_fixture(
@@ -403,9 +406,9 @@ def test_line_ranks_and_swaps_match_a_known_order(monkeypatch):
     for r in claude_rows:
         if r["model"] == CLAUDE[0] and r["condition"] == "text" and r["run"] == 1:
             r["passed"] = False
-    line = {"deveval": an.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)}
-    rep = an.ranks_report(line, n_boot=40)["benchmarks"]["deveval"]
-    n = [an.name(m) for m in opens + CLAUDE]
+    line = {"deveval": inp.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)}
+    rep = gp.ranks_report(line, n_boot=40)["benchmarks"]["deveval"]
+    n = [inp.name(m) for m in opens + CLAUDE]
     assert (rep["n_items"], rep["n_clusters"], rep["dropped"]["count"]) == (4, 2, 0)
     assert rep["rates"]["text"] == {n[0]: 1, n[1]: 0, n[2]: 0.5, n[3]: 0}
     assert rep["rates"]["image"] == {n[0]: 0, n[1]: 0, n[2]: 1, n[3]: 0}
@@ -421,14 +424,14 @@ def test_line_ranks_and_swaps_match_a_known_order(monkeypatch):
 
 def test_line_flags_count_open_run_2_and_ignore_own_copies(monkeypatch):
     open_rows, claude_rows, items = plain_fixture(monkeypatch)
-    line = {"deveval": an.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)}
+    line = {"deveval": inp.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)}
     models = line["deveval"]["models"]
     copies = {(r["model"], r["id"], r["run"]): False for r in open_rows + claude_rows
               if r["condition"] == "text"}
     copies[(models[0], "A", 2)] = True
     copies[(CLAUDE[1], "D", 0)] = True
-    rep = an.line_flags_report(line, {"deveval": copies})["benchmarks"]["deveval"]
-    flagged = {an.name(m): k for m, k in zip(models, [1, 2, 2, 1])}
+    rep = ctm.line_flags_report(line, {"deveval": copies})["benchmarks"]["deveval"]
+    flagged = {inp.name(m): k for m, k in zip(models, [1, 2, 2, 1])}
     assert rep["flagged"] == flagged
     assert (rep["copy_answers"], rep["copied_items"]) == (2, 2)
 
@@ -437,19 +440,19 @@ def test_a_claude_answer_that_never_reached_grading_needs_no_reply(monkeypatch):
     open_rows, claude_rows, items = plain_fixture(monkeypatch)
     r = next(r for r in claude_rows if r["condition"] == "text")
     r.update(passed=False, reason="over_budget", defines_target=None)
-    data = an.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
+    data = inp.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
     copies = {(r["model"], r["id"], r["run"]): False for r in open_rows + claude_rows
               if r["condition"] == "text"}
     del copies[(r["model"], r["id"], r["run"])]
-    an.check_answers("deveval", data, copies)
+    ctm.check_answers("deveval", data, copies)
     del copies[(CLAUDE[1], "A", 0)]
     with pytest.raises(ValueError, match="1 graded text answer"):
-        an.check_answers("deveval", data, copies)
+        ctm.check_answers("deveval", data, copies)
 
 
 def test_the_claude_replies_file_is_required(tmp_path):
     with pytest.raises(ValueError, match="claude_deveval_text.jsonl is missing"):
-        an.text_copies("deveval", str(tmp_path), ("claude",))
+        ctm.text_copies("deveval", str(tmp_path), ("claude",))
 
 
 def _line_report_inputs(models):
@@ -462,7 +465,7 @@ def _line_report_inputs(models):
         v["wald"]["df"] = len(models) - 1
     ranked = {c: {m: {"rank": k + 1, "lo": 1, "hi": len(models)} for k, m in enumerate(models)}
               for c in ("text", "image", "image10", "image12", "image14")}
-    ranks = {"settings": {"models": models, "runs": [0, 1], "drop_rule": an.DROP_RULE,
+    ranks = {"settings": {"models": models, "runs": [0, 1], "drop_rule": inp.DROP_RULE,
                           "n_boot": 123, "interval": "95%"},
              "benchmarks": {b: {"n_items": v["n_items"], "n_clusters": v["n_clusters"],
                                 "dropped": {"count": 0, "items": []},
@@ -486,8 +489,8 @@ def _main_reports():
 
 def _line_text(inputs):
     gaps5, glmm5 = _main_reports()
-    an.check_line(inputs)
-    return "\n".join(an.line_sections(inputs, glmm5) + an.rank_and_flag_sections(inputs, gaps5))
+    rpt.check_line(inputs)
+    return "\n".join(rpt.line_sections(inputs, glmm5) + rpt.rank_and_flag_sections(inputs, gaps5))
 
 
 def test_the_line_report_takes_its_counts_from_the_inputs():
@@ -508,11 +511,11 @@ def test_the_line_report_takes_its_counts_from_the_inputs():
 
 
 def test_the_excluded_note_cites_each_benchmark_decision():
-    assert an.excluded_note("deveval", {"excluded": {"count": 13}}) == (
+    assert rpt.excluded_note("deveval", {"excluded": {"count": 13}}) == (
         " (13 excluded, see docs/decisions.md 2026-11-25)")
-    assert an.excluded_note("coderujb", {"excluded": {"count": 1}}) == (
+    assert rpt.excluded_note("coderujb", {"excluded": {"count": 1}}) == (
         " (1 excluded, see docs/decisions.md 2026-11-26)")
-    assert an.excluded_note("coderujb", {"excluded": {"count": 0}}) == ""
+    assert rpt.excluded_note("coderujb", {"excluded": {"count": 0}}) == ""
 
 
 def test_the_line_report_fails_when_its_inputs_disagree():
@@ -522,7 +525,7 @@ def test_the_line_report_fails_when_its_inputs_disagree():
     inputs["ranks"]["benchmarks"]["deveval"]["n_items"] -= 1
     with pytest.raises(ValueError, match=rf"glmm.json \(2 models, {n} items\) does not match "
                                          rf"ranks.json \(2 models, {n - 1} items\)"):
-        an.check_line(inputs)
+        rpt.check_line(inputs)
     # a 5-model fit has the line's item count when nothing is dropped
     inputs = _line_report_inputs([f"M{k}" for k in range(7)])
     for v in inputs["glmm"]["benchmarks"].values():
@@ -530,11 +533,11 @@ def test_the_line_report_fails_when_its_inputs_disagree():
     n = inputs["glmm"]["benchmarks"]["coderujb"]["n_items"]
     with pytest.raises(ValueError, match=rf"\(5 models, {n} items\) does not match ranks.json "
                                          r"\(7 models"):
-        an.check_line(inputs)
+        rpt.check_line(inputs)
     inputs = _line_report_inputs(["M0", "M1"])
     del inputs["contamination"]["benchmarks"]["coderujb"]["flagged"]["M1"]
     with pytest.raises(ValueError, match="contamination.json does not flag"):
-        an.check_line(inputs)
+        rpt.check_line(inputs)
 
 
 def test_an_open_grid_problem_fails_before_the_trim(monkeypatch):
@@ -543,28 +546,28 @@ def test_an_open_grid_problem_fails_before_the_trim(monkeypatch):
     open_rows = [r for r in open_rows if not (r["id"] == "A" and r["run"] == 2
                                               and r["condition"] == "image10")]
     with pytest.raises(ValueError, match="missing"):
-        an.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
+        inp.load_line("deveval", open_rows, claude_rows, items, LINE_CFG)
 
 
 @pytest.mark.parametrize("argv, key, want", [
-    (["prep"], "scratch", an.SCRATCH["main"]),
-    (["prep", "--models", "all"], "scratch", an.SCRATCH["all"]),
-    (["ranks"], "out", an.ALL_OUT),
-    (["report"], "out", an.OUT),
-    (["report", "--models", "all"], "out", an.ALL_OUT),
-    (["contamination", "--answers", "x"], "out", an.OUT),
-    (["contamination", "--answers", "x", "--models", "all"], "out", an.ALL_OUT),
-    (["gaps"], "out", an.OUT),
-    (["gaps", "--models", "claude", "--answers", "x"], "out", an.ALL_OUT),
-    (["replies", "--run-dir", "x"], "out", an.ALL_OUT),
+    (["prep"], "scratch", inp.SCRATCH["main"]),
+    (["prep", "--models", "all"], "scratch", inp.SCRATCH["all"]),
+    (["ranks"], "out", inp.ALL_OUT),
+    (["report"], "out", inp.OUT),
+    (["report", "--models", "all"], "out", inp.ALL_OUT),
+    (["contamination", "--answers", "x"], "out", inp.OUT),
+    (["contamination", "--answers", "x", "--models", "all"], "out", inp.ALL_OUT),
+    (["gaps"], "out", inp.OUT),
+    (["gaps", "--models", "claude", "--answers", "x"], "out", inp.ALL_OUT),
+    (["replies", "--run-dir", "x"], "out", inp.ALL_OUT),
 ])
 def test_default_folders_follow_the_model_set(monkeypatch, argv, key, want):
     got = {}
-    monkeypatch.setitem(an.COMMANDS, argv[0], lambda args: got.update(vars(args)))
-    an.main(argv)
+    monkeypatch.setitem(cli.COMMANDS, argv[0], lambda args: got.update(vars(args)))
+    cli.main(argv)
     assert got[key] == want
     if argv[0] not in ("report", "replies"):
-        assert (got["full"], got["claude_full"]) == (an.FULL, an.CLAUDE_FULL)
+        assert (got["full"], got["claude_full"]) == (inp.FULL, inp.CLAUDE_FULL)
 
 
 def simulate_line(full, claude_full, seed=11):
@@ -572,7 +575,7 @@ def simulate_line(full, claude_full, seed=11):
     one Claude request_error on the first DevEval item. Returns that item."""
     rng = random.Random(seed)
     lost = None
-    for src, dst, claude in ((an.FULL, full, False), (an.CLAUDE_FULL, claude_full, True)):
+    for src, dst, claude in ((inp.FULL, full, False), (inp.CLAUDE_FULL, claude_full, True)):
         os.makedirs(dst, exist_ok=True)
         for b in rel.ds.BENCHES:
             rows = rel.ds.read_jsonl(need(os.path.join(src, f"{b}.collected.jsonl")))
@@ -594,12 +597,12 @@ def test_a_simulated_seven_model_line_runs_through_prep_and_ranks(tmp_path, monk
     monkeypatch.setattr(rs, "N_BOOT", 20)
     scratch, out = tmp_path / "scratch", tmp_path / "out"
     src = ["--full", full, "--claude-full", claude_full]
-    an.main(["prep", "--models", "all", *src, "--scratch", str(scratch)])
-    an.main(["ranks", *src, "--out", str(out)])
+    cli.main(["prep", "--models", "all", *src, "--scratch", str(scratch)])
+    cli.main(["ranks", *src, "--out", str(out)])
     cfg = config.load()
-    models = an.model_set(cfg, "all")
+    models = inp.model_set(cfg, "all")
     rep = json.loads((out / "ranks.json").read_text())
-    assert rep["settings"]["models"] == [an.name(m) for m in models]
+    assert rep["settings"]["models"] == [inp.name(m) for m in models]
     assert rep["settings"]["n_boot"] == 20
     for b in rel.ds.BENCHES:
         csv = rel.read_csv(str(scratch / f"{b}_answers.csv"), rel.ANSWER_FIELDS)
@@ -644,15 +647,15 @@ def test_line_contamination_runs_through_the_command(tmp_path, monkeypatch):
         name = "deveval_gold.jsonl" if b == "deveval" else "coderujb_items.jsonl"
         with open(answers / name, "w") as f:
             f.writelines(json.dumps(r) + "\n" for r in refs)
-    an.main(["contamination", "--models", "all", "--full", full, "--claude-full", claude_full,
+    cli.main(["contamination", "--models", "all", "--full", full, "--claude-full", claude_full,
              "--answers", str(answers), "--out", str(out)])
     rep = json.loads((out / "contamination.json").read_text())
-    models = an.model_set(config.load(), "all")
+    models = inp.model_set(config.load(), "all")
     dv = rep["benchmarks"]["deveval"]
-    assert dv["flagged"] == {an.name(m): int(m != copied["model"]) for m in models}
+    assert dv["flagged"] == {inp.name(m): int(m != copied["model"]) for m in models}
     assert (dv["copy_answers"], dv["copied_items"]) == (1, 1)
     assert rep["benchmarks"]["coderujb"]["copy_answers"] == 0
-    flags = rel.read_csv(str(out / "contamination_flags.csv"), an.FLAG_FIELDS)
+    flags = rel.read_csv(str(out / "contamination_flags.csv"), inp.FLAG_FIELDS)
     assert [(r["item"], r["copied_by"], r["run"]) for r in flags] == [
         (copied["id"], copied["model"], "2")]
 
@@ -676,13 +679,13 @@ def claude_tables(seed=3):
 
 
 def claude_inputs(seed=3):
-    return {b: (an.load_claude(b, rows, ITEMS8, CLAUDE_CFG), {i: 100 for i, _, _ in ITEMS8})
+    return {b: (inp.load_claude(b, rows, ITEMS8, CLAUDE_CFG), {i: 100 for i, _, _ in ITEMS8})
             for b, rows in claude_tables(seed).items()}
 
 
 def claude_copies():
     """Open model A copies item A, Claude one copies B, and a model outside the seven copies C."""
-    seven = an.model_set(CLAUDE_CFG, "all")
+    seven = inp.model_set(CLAUDE_CFG, "all")
     out = {}
     for b in rel.ds.BENCHES:
         c = {(m, i, r): False for m in seven for i, _, _ in ITEMS8 for r in range(2)}
@@ -694,12 +697,12 @@ def claude_copies():
 
 
 def claude_report():
-    return an.claude_gaps_report(CLAUDE_CFG, claude_inputs(), claude_copies(), n_boot=20,
+    return gp.claude_gaps_report(CLAUDE_CFG, claude_inputs(), claude_copies(), n_boot=20,
                                  n_draws=10)
 
 
 def test_the_claude_set_is_the_claude_models_alone():
-    assert an.model_set(CLAUDE_CFG, "claude") == CLAUDE
+    assert inp.model_set(CLAUDE_CFG, "claude") == CLAUDE
 
 
 def test_claude_gaps_have_their_own_holm_and_one_bh_set_of_40():
@@ -707,13 +710,13 @@ def test_claude_gaps_have_their_own_holm_and_one_bh_set_of_40():
     found = list(rep["benchmarks"].values())
     main = [r for v in found for r in v["main"]]
     assert len(main) == rep["settings"]["holm_rows"] == 4
-    assert [r["holm"] for r in main] == an.st.holm([r["cluster"]["p"] for r in main])
+    assert [r["holm"] for r in main] == st.holm([r["cluster"]["p"] for r in main])
     family = ([r for k in ("sizes", "size_diffs") for v in found for r in v[k]]
               + [r for v in found for r in v["contamination"]["gaps"]])
     assert len(family) == rep["settings"]["bh_set"]["rows"] == 40
-    assert [r["bh"] for r in family] == an.st.bh([r["cluster"]["p"] for r in family])
+    assert [r["bh"] for r in family] == st.bh([r["cluster"]["p"] for r in family])
     for v in found:
-        assert not set(an.CLAUDE_DROPPED) & set(v)
+        assert not set(gp.CLAUDE_DROPPED) & set(v)
 
 
 def test_the_claude_token_ratio_mean_is_the_item_mean():
@@ -746,28 +749,37 @@ def test_a_short_claude_cell_stops_the_claude_gaps():
     rows = claude_tables()["deveval"]
     rows[5].update(passed=None, reason="request_error")
     with pytest.raises(ValueError, match="1 Claude cell"):
-        an.load_claude("deveval", rows, ITEMS8, CLAUDE_CFG)
+        inp.load_claude("deveval", rows, ITEMS8, CLAUDE_CFG)
 
 
 def test_a_claude_text_answer_without_a_reply_stops_the_claude_gaps():
     copies = claude_copies()
     del copies["deveval"][(CLAUDE[1], "D", 1)]
     with pytest.raises(ValueError, match="1 graded text answer"):
-        an.claude_gaps_report(CLAUDE_CFG, claude_inputs(), copies, n_boot=20, n_draws=10)
+        gp.claude_gaps_report(CLAUDE_CFG, claude_inputs(), copies, n_boot=20, n_draws=10)
 
 
 @pytest.mark.parametrize("argv", [["gaps", "--models", "claude"], ["gaps", "--answers", "x"]])
 def test_answers_goes_with_the_claude_gaps_only(argv):
     with pytest.raises(SystemExit):
-        an.main(argv)
+        cli.main(argv)
 
 
-def test_the_claude_gaps_write_no_figures(tmp_path, monkeypatch):
-    monkeypatch.setattr(an.config, "load", lambda: CLAUDE_CFG)
-    monkeypatch.setattr(an, "read_claude", lambda cfg, path: claude_inputs())
-    monkeypatch.setattr(an, "text_copies", lambda b, path, parts: claude_copies()[b])
-    monkeypatch.setattr(an.rs, "N_BOOT", 20)
-    an.main(["gaps", "--models", "claude", "--answers", "x", "--out", str(tmp_path)])
+@pytest.fixture
+def fresh_names():
+    """inp.name caches the Claude names of the first config it reads, so a test that patches
+    config.load starts and ends with an empty cache."""
+    inp._claude_names.cache_clear()
+    yield
+    inp._claude_names.cache_clear()
+
+
+def test_the_claude_gaps_write_no_figures(tmp_path, monkeypatch, fresh_names):
+    monkeypatch.setattr(config, "load", lambda: CLAUDE_CFG)
+    monkeypatch.setattr(inp, "read_claude", lambda cfg, path: claude_inputs())
+    monkeypatch.setattr(ctm, "text_copies", lambda b, path, parts: claude_copies()[b])
+    monkeypatch.setattr(rs, "N_BOOT", 20)
+    cli.main(["gaps", "--models", "claude", "--answers", "x", "--out", str(tmp_path)])
     assert os.listdir(tmp_path) == ["gaps.json"]
 
 
@@ -822,7 +834,7 @@ def write_run(path, gens, logs):
 
 
 def replies_of(path, collected):
-    return an.replies_report(LINE_CFG, str(path), {"deveval": collected}, benches=("deveval",))
+    return rpl.replies_report(LINE_CFG, str(path), {"deveval": collected}, benches=("deveval",))
 
 
 def test_replies_count_each_event_per_model_and_condition(tmp_path):
@@ -890,28 +902,28 @@ def c_cov(ses=(0.1, 0.2, 0.3, 0.4, 0.5), off=0.001):
 
 
 def test_c_is_the_claude_mean_minus_the_open_mean():
-    c = an.open_closed(c_glmm(), c_cov(), {"c1", "c2"})
+    c = rpt.open_closed(c_glmm(), c_cov(), {"c1", "c2"})
     # (-0.5 - 0.1) / 2 - (-1 - 2 - 3) / 3
     assert c["est"] == pytest.approx(1.7)
     w = [-1 / 3] * 3 + [1 / 2] * 2
-    want = an.st.wald_contrast([-1.0, -2.0, -3.0, -0.5, -0.1],
-                               [[c_cov()[(a, b)] for b in C_MODELS] for a in C_MODELS], w)
+    want = st.wald_contrast([-1.0, -2.0, -3.0, -0.5, -0.1],
+                            [[c_cov()[(a, b)] for b in C_MODELS] for a in C_MODELS], w)
     assert c["se"] == pytest.approx(want["se"]) and (c["closed"], c["open"]) == (2, 3)
-    assert an.c_reading(c) == "Claude loses less (interval above 0)"
+    assert rpt.c_reading(c) == "Claude loses less (interval above 0)"
 
 
 def test_c_needs_every_contrast_and_both_kinds_of_model():
     v = c_glmm()
     v["contrast"].pop()
     with pytest.raises(ValueError, match="no logit contrast for c2"):
-        an.open_closed(v, c_cov(), {"c1", "c2"})
+        rpt.open_closed(v, c_cov(), {"c1", "c2"})
     with pytest.raises(ValueError, match="needs Claude and open models"):
-        an.open_closed(c_glmm(), c_cov(), set())
+        rpt.open_closed(c_glmm(), c_cov(), set())
 
 
 def write_cov(path, cov):
     rows = [("coderujb", a, b, x) for (a, b), x in cov.items()]
-    rel.gc.write_csv(str(path), an.COV_FIELDS, rows)
+    rel.gc.write_csv(str(path), rpt.COV_FIELDS, rows)
 
 
 @pytest.mark.parametrize("change, problem", [
@@ -923,35 +935,35 @@ def test_a_bad_covariance_file_stops_the_report(tmp_path, change, problem):
     glmm = {"benchmarks": {"coderujb": c_glmm()}}
     cov = c_cov()
     write_cov(tmp_path / "cov.csv", cov)
-    assert an.read_cov(str(tmp_path / "cov.csv"), glmm)["coderujb"] == cov
+    assert rpt.read_cov(str(tmp_path / "cov.csv"), glmm)["coderujb"] == cov
     change(cov)
     write_cov(tmp_path / "cov.csv", cov)
     with pytest.raises(ValueError, match=problem):
-        an.read_cov(str(tmp_path / "cov.csv"), glmm)
+        rpt.read_cov(str(tmp_path / "cov.csv"), glmm)
     with pytest.raises(ValueError, match="is missing; rerun analysis/glmm_main.R"):
-        an.read_cov(str(tmp_path / "none.csv"), glmm)
+        rpt.read_cov(str(tmp_path / "none.csv"), glmm)
 
 
 def test_the_claude_flag_counts_must_match_the_line_flags():
     g = claude_report()
     line_c = {"benchmarks": {b: {"flagged": {CLAUDE[0]: 1, CLAUDE[1]: 2, "M0": 9}}
                              for b in g["benchmarks"]}}
-    an.check_claude_flags(g, line_c)
+    rpt.check_claude_flags(g, line_c)
     line_c["benchmarks"]["deveval"]["flagged"][CLAUDE[1]] = 3
     with pytest.raises(ValueError, match="deveval: the Claude flag counts of gaps.json"):
-        an.check_claude_flags(g, line_c)
+        rpt.check_claude_flags(g, line_c)
 
 
-def test_the_claude_findings_go_next_to_the_analysis_folder(tmp_path, monkeypatch):
+def test_the_claude_findings_go_next_to_the_analysis_folder(tmp_path, monkeypatch, fresh_names):
     out = tmp_path / "claude" / "analysis"
     out.mkdir(parents=True)
     got = {}
-    monkeypatch.setattr(an.config, "load", lambda: CLAUDE_CFG)
-    monkeypatch.setattr(an, "read_report_inputs", lambda path, wanted: {"gaps": {}, "glmm": {}})
-    monkeypatch.setattr(an, "read_cov", lambda path, glmm: got.update(cov=path))
-    monkeypatch.setattr(an, "claude_findings", lambda *a: "text\n")
-    monkeypatch.setattr(an, "claude_figures", lambda g, g5, path: got.update(figures=path))
-    an.main(["report", "--models", "all", "--out", str(out)])
+    monkeypatch.setattr(config, "load", lambda: CLAUDE_CFG)
+    monkeypatch.setattr(rpt, "read_report_inputs", lambda path, wanted: {"gaps": {}, "glmm": {}})
+    monkeypatch.setattr(rpt, "read_cov", lambda path, glmm: got.update(cov=path))
+    monkeypatch.setattr(rpt, "claude_findings", lambda *a: "text\n")
+    monkeypatch.setattr(figs, "claude_figures", lambda g, g5, path: got.update(figures=path))
+    cli.main(["report", "--models", "all", "--out", str(out)])
     assert (tmp_path / "claude" / "findings.md").read_text() == "text\n"
     assert not (out / "findings.md").exists()
     assert got == {"cov": str(out / "glmm_contrast_cov.csv"), "figures": str(out / "figures")}
@@ -964,18 +976,18 @@ def test_the_paper_paragraph_takes_its_values_and_directions_from_the_inputs():
                          for b in g["benchmarks"]}}
 
     def text(c):
-        return an.paper_paragraph(g, g5, gl, {b: dict(c) for b in g["benchmarks"]})
+        return rpt.paper_paragraph(g, g5, gl, {b: dict(c) for b in g["benchmarks"]})
 
     up = text({"est": 0.5, "lo": 0.2, "hi": 0.8})
     r = g["benchmarks"]["deveval"]["main"][1]
-    assert f"{an.pp(r['est'])} pp" in up and "0.50 [0.20, 0.80]" in up
+    assert f"{rpt.pp(r['est'])} pp" in up and "0.50 [0.20, 0.80]" in up
     assert "-30.0 to -12.0 pp" in up and "on 6 df" in up and "chi2 12.3, p 0.0123" in up
     assert "Claude loses less" in up and "loses more" not in up
     down = text({"est": -0.5, "lo": -0.8, "hi": -0.2})
     assert "Claude loses more" in down and "loses less" not in down
     both = text({"est": 0.1, "lo": -0.2, "hi": 0.4})
     assert "the interval includes 0" in both and "loses" not in both
-    k = sum(an.excludes_zero(r["cluster"]["lo"], r["cluster"]["hi"])
+    k = sum(rpt.excludes_zero(r["cluster"]["lo"], r["cluster"]["hi"])
             for v in g["benchmarks"].values() for r in v["main"])
     assert ("all 4 cluster intervals exclude 0" if k == 4
             else f"{k} of the 4 cluster intervals exclude 0") in up
@@ -987,12 +999,12 @@ def test_claude_removal_checks_bin_on_the_claude_text_score():
     assert sum(len(v["contamination"]["gaps"]) for v in rep.values()) == 16
     for b, (data, lengths) in inputs.items():
         k = rep[b]["contamination"]
-        y = an.scores(data)
+        y = st.scores(data)
         items = data["items"]
-        text = [an.mean([y[m]["text"][j] for m in CLAUDE]) for j in range(len(items))]
-        bins = list(zip(an.equal_groups(text, items, an.CONTROL["bins"][0]),
-                        an.equal_groups([lengths[i] for i in items], items,
-                                        an.CONTROL["bins"][1])))
+        text = [st.mean([y[m]["text"][j] for m in CLAUDE]) for j in range(len(items))]
+        bins = list(zip(ctm.equal_groups(text, items, ctm.CONTROL["bins"][0]),
+                        ctm.equal_groups([lengths[i] for i in items], items,
+                                         ctm.CONTROL["bins"][1])))
         m = CLAUDE[1]
         flagged, rest = [0, 1], list(range(2, 8))
         need = Counter(bins[j] for j in flagged)
@@ -1001,21 +1013,21 @@ def test_claude_removal_checks_bin_on_the_claude_text_score():
         c = k["control"][m]
         assert (c["flagged"], c["shortfall"]) == (2, short)
         assert c["removed_per_draw"] == 2 - sum(short.values())
-        d = an.differences(y[m], data["conditions"][1:], "text")
+        d = st.differences(y[m], data["conditions"][1:], "text")
         row = next(r for r in k["flagged_only"] if r["model"] == m)
-        assert row["text_flagged"] == pytest.approx(an.mean([y[m]["text"][j] for j in flagged]))
-        assert row["text_rest"] == pytest.approx(an.mean([y[m]["text"][j] for j in rest]))
-        assert row["gap_rest"] == pytest.approx(an.mean([d[j] for j in rest]))
+        assert row["text_flagged"] == pytest.approx(st.mean([y[m]["text"][j] for j in flagged]))
+        assert row["text_rest"] == pytest.approx(st.mean([y[m]["text"][j] for j in rest]))
+        assert row["gap_rest"] == pytest.approx(st.mean([d[j] for j in rest]))
         mean_row = next(r for r in k["gaps"] if r["model"] == m and r["gap"] == "mean")
-        assert mean_row["all_items"] == pytest.approx(an.mean(d))
-        assert mean_row["est"] == pytest.approx(an.mean([d[j] for j in rest]))
+        assert mean_row["all_items"] == pytest.approx(st.mean(d))
+        assert mean_row["est"] == pytest.approx(st.mean([d[j] for j in rest]))
         assert mean_row["removed"] == 2
 
 
 def test_a_control_with_one_possible_draw_says_it_carries_no_information():
     c = {"flagged": 126, "removed_per_draw": 10}
-    assert "carry no information" in an.control_note("S", c, 136)
-    assert "carry no information" not in an.control_note("S", {**c, "removed_per_draw": 9}, 136)
+    assert "carry no information" in rpt.control_note("S", c, 136)
+    assert "carry no information" not in rpt.control_note("S", {**c, "removed_per_draw": 9}, 136)
 
 
 def test_the_paper_paragraph_names_item_level_intervals_that_include_zero():
@@ -1026,9 +1038,9 @@ def test_the_paper_paragraph_names_item_level_intervals_that_include_zero():
     for v in g["benchmarks"].values():
         for r in v["main"]:
             r["item"] = {**r["item"], "lo": -0.04, "hi": -0.01}
-    assert "item-level interval includes 0" not in an.paper_paragraph(g, g5, gl, cs)
+    assert "item-level interval includes 0" not in rpt.paper_paragraph(g, g5, gl, cs)
     r = g["benchmarks"]["deveval"]["main"][1]
     r["item"] = {**r["item"], "lo": -0.043, "hi": 0.004}
-    text = an.paper_paragraph(g, g5, gl, cs)
+    text = rpt.paper_paragraph(g, g5, gl, cs)
     assert (f"item-level interval includes 0 for {r['model']} on DevEval "
-            f"{an.interval(-0.043, 0.004)}.") in text
+            f"{rpt.interval(-0.043, 0.004)}.") in text

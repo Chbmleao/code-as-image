@@ -18,29 +18,23 @@ gap both ways, as analysis.py computes the main gap. The main analysis keeps the
 import argparse
 import csv
 import glob
-import importlib.util
 import json
 import os
 import sys
 import warnings
 from collections import Counter
 
+from codeimg import config
+from codeimg.analysis import dstudy as ds
+from codeimg.analysis import inputs as inp
+from codeimg.analysis import reliability as rel
+from codeimg.analysis import report as rpt
+from codeimg.analysis import stats as st
 from codeimg.answers import answer_key
 from codeimg.answers import deveval as dv
 from codeimg.collect import DEV_REASON
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-
-def _load(name):
-    spec = importlib.util.spec_from_file_location(name, os.path.join(ROOT, "scripts", f"{name}.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-an = _load("analysis")
-rel, config = an.rel, an.config
 
 B = "deveval"
 OUT = os.path.join(ROOT, "results", "last_block")
@@ -79,9 +73,9 @@ def last_block(g, it, key):
     return ("same" if last["completion"] == first["completion"] else "graded"), first, last
 
 
-def collected(full=an.FULL, claude_full=an.CLAUDE_FULL):
+def collected(full=inp.FULL, claude_full=inp.CLAUDE_FULL):
     """(open rows, Claude rows) of the DevEval collected tables."""
-    return tuple(an.ds.read_jsonl(os.path.join(d, f"{B}.collected.jsonl"))
+    return tuple(ds.read_jsonl(os.path.join(d, f"{B}.collected.jsonl"))
                  for d in (full, claude_full))
 
 
@@ -89,7 +83,7 @@ def generations(patterns=GENS):
     for pattern in patterns:
         for path in sorted(glob.glob(pattern)):
             if not path.endswith(".probe.jsonl"):
-                yield from an.ds.read_jsonl(path)
+                yield from ds.read_jsonl(path)
 
 
 def kind(condition):
@@ -130,7 +124,7 @@ def answers(args):
         f.writelines(json.dumps(a) + "\n" for a in graded)
     print(f"{path}: {len(graded)} answers to grade")
     write_csv(os.path.join(OUT, "answers.csv"), ANSWER_FIELDS, picked)
-    counts = Counter((an.name(r["model"]), kind(r["condition"]), r["role"]) for r in picked)
+    counts = Counter((inp.name(r["model"]), kind(r["condition"]), r["role"]) for r in picked)
     for (m, k, role), n in sorted(counts.items()):
         print(f"  {m} {k} {role}: {n}")
     print(f"  in scope {len(picked)}; skipped {dict(skipped)}")
@@ -151,7 +145,7 @@ def read_csv(path):
 
 
 def grades(args):
-    write_csv(os.path.join(OUT, "grades.csv"), GRADE_FIELDS, an.ds.read_jsonl(args.grades))
+    write_csv(os.path.join(OUT, "grades.csv"), GRADE_FIELDS, ds.read_jsonl(args.grades))
 
 
 def verdicts(picked, grade_rows):
@@ -188,17 +182,17 @@ def gap_lines(tables):
     load_benchmark or load_claude outputs, as benchmark_gaps computes `main`."""
     out = {}
     for data in tables:
-        y, sizes = an.scores(data), data["conditions"][1:]
+        y, sizes = st.scores(data), data["conditions"][1:]
         for m in data["models"]:
-            out[an.name(m)] = an.test_row(m, an.differences(y[m], sizes, "text"), data["projects"])
+            out[inp.name(m)] = st.test_row(m, st.differences(y[m], sizes, "text"), data["projects"])
     return out
 
 
 def load_tables(open_rows, claude_rows, cfg):
-    models, design = an.model_set(cfg), rel.design(B)
-    return [an.load_benchmark(B, open_rows, design, models, an.conditions(cfg),
-                              an.grid_parts(B, cfg, models)),
-            an.load_claude(B, claude_rows, design, cfg)]
+    models, design = inp.model_set(cfg), rel.design(B)
+    return [inp.load_benchmark(B, open_rows, design, models, inp.conditions(cfg),
+                               inp.grid_parts(B, cfg, models)),
+            inp.load_claude(B, claude_rows, design, cfg)]
 
 
 def check_committed(lines, gaps_files):
@@ -207,7 +201,7 @@ def check_committed(lines, gaps_files):
         with open(path) as f:
             main = json.load(f)["benchmarks"][B]["main"]
         for r in main:
-            if an.rounded(lines[r["model"]]["est"]) != r["est"]:
+            if inp.rounded(lines[r["model"]]["est"]) != r["est"]:
                 raise ValueError(f"{path}: {r['model']} est {r['est']} is not the first-block "
                                  f"est {lines[r['model']]['est']}")
 
@@ -218,7 +212,7 @@ def tallies(picked, verdict, rows):
     by_key = {r["key"]: r for r in rows}
     out = {}
     for r in picked:
-        t = out.setdefault(an.name(r["model"]), {}).setdefault(kind(r["condition"]), Counter())
+        t = out.setdefault(inp.name(r["model"]), {}).setdefault(kind(r["condition"]), Counter())
         t["in_scope"] += 1
         t["truncated"] += bool(by_key[r["key"]]["truncated"])
         t[r["role"]] += 1
@@ -249,16 +243,16 @@ def report(args):
                         "interval": "CR1 cluster t with G - 1 df, no multiplicity adjustment"},
            "models": {m: {"first_block": first[m], "last_block": last[m]} for m in first},
            "tallies": tallies(picked, verdict, open_rows + claude_rows)}
-    an.write_json(os.path.join(args.out, "last_block.json"), rep)
+    inp.write_json(os.path.join(args.out, "last_block.json"), rep)
     path = os.path.join(args.out, "findings.md")
     with open(path, "w", encoding="utf-8") as f:
-        f.write(findings(an.rounded(rep)))
+        f.write(findings(inp.rounded(rep)))
     print(path)
 
 
 def gap_cell(r):
     c = r["cluster"]
-    return f"{an.pp(r['est'])} {an.interval(c['lo'], c['hi'])}"
+    return f"{rpt.pp(r['est'])} {rpt.interval(c['lo'], c['hi'])}"
 
 
 def findings(rep):
@@ -284,10 +278,10 @@ def findings(rep):
            "## Gaps (image minus text, percentage points)", "",
            ("The main gap of each model, item-weighted with every run, and the same gap with the "
             "last-block verdicts; 95% project-clustered t intervals, no Holm adjustment."), ""]
-    out += an.md_table(["Model", "First block (main)", "Last block", "Change"],
-                       [[m, gap_cell(v["first_block"]), gap_cell(v["last_block"]),
-                         f"{100 * (v['last_block']['est'] - v['first_block']['est']):+.2f}"]
-                        for m, v in rep["models"].items()])
+    out += rpt.md_table(["Model", "First block (main)", "Last block", "Change"],
+                        [[m, gap_cell(v["first_block"]), gap_cell(v["last_block"]),
+                          f"{100 * (v['last_block']['est'] - v['first_block']['est']):+.2f}"]
+                         for m, v in rep["models"].items()])
     out += ["## Replies", "",
             "Graded replies, flips within the job and drift from the main run, by condition type.",
             ""]
@@ -297,8 +291,8 @@ def findings(rep):
             c = t.get(m, {}).get(k, {})
             rows.append([m, k, c.get("in_scope", 0), c.get("graded", 0),
                          c.get("fail_to_pass", 0), c.get("pass_to_fail", 0), c.get("drift", 0)])
-    out += an.md_table(["Model", "Condition", "In scope", "Graded", "Fail to pass",
-                        "Pass to fail", "Drift"], rows)
+    out += rpt.md_table(["Model", "Condition", "In scope", "Graded", "Fail to pass",
+                         "Pass to fail", "Drift"], rows)
     return "\n".join(out).rstrip("\n") + "\n"
 
 
@@ -312,10 +306,10 @@ def main(argv=None):
     p = sub.add_parser("report")
     p.add_argument("--answers", default=os.path.join(OUT, "answers.csv"))
     p.add_argument("--grades", default=os.path.join(OUT, "grades.csv"))
-    p.add_argument("--full", default=an.FULL)
-    p.add_argument("--claude-full", default=an.CLAUDE_FULL)
-    p.add_argument("--gaps", nargs=2, default=[os.path.join(an.OUT, "gaps.json"),
-                                               os.path.join(an.ALL_OUT, "gaps.json")])
+    p.add_argument("--full", default=inp.FULL)
+    p.add_argument("--claude-full", default=inp.CLAUDE_FULL)
+    p.add_argument("--gaps", nargs=2, default=[os.path.join(inp.OUT, "gaps.json"),
+                                               os.path.join(inp.ALL_OUT, "gaps.json")])
     p.add_argument("--out", default=OUT)
     args = ap.parse_args(argv)
     try:
