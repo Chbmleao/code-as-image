@@ -2,9 +2,9 @@
 
     uv run python paper/build_figures.py [--out DIR]
 
-The plotting helpers are copied and adapted from banner/build.py (which is not imported): Portuguese
-labels, decimal comma, true minus sign, DejaVu Sans, widths for a NeurIPS column (5.5 in). A run
-changes no byte of the PDFs unless the results change.
+The plotting helpers are copied and adapted from deliverables/banner/build.py (which is not
+imported): Portuguese labels, decimal comma, true minus sign, DejaVu Sans, widths for a NeurIPS
+column (5.5 in). A run changes no byte of the PDFs unless the results change.
 """
 
 from __future__ import annotations

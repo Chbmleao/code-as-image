@@ -38,7 +38,7 @@ here and upload `numbers.tex`, `tables/` and `figures/` again.
 | UFM-35 (Qwen3.5 9B revises its first code block in image) | done, merged from main 2026-11-26 | Sensitivity sentence in 4.1 and extraction limitation, macros from results/last_block/last_block.json |
 | UFM-36 (CoderUJB Jsoup 93 fails our extraction) | done, merged from main 2026-11-26 | CoderUJB 135 items in 13 projects; methods 3.1 and 3.5 report it |
 | UFM-34 (bonus: hand-read labels checked by a person) | 2026-11-28 | The hand read covers only Sonnet, labels unchecked |
-| UFM-28 (bonus: transcription, reading versus programming) | blocked 2026-11-26, fallback written | Methods 3.5 and limitations say planned and not finished; a 2026-11-26 decisions entry is not on main yet |
+| UFM-28 (bonus: transcription, reading versus programming) | stopped 2026-11-26, fallback written | Methods 3.5 and limitations say planned and not finished, citing the 2026-11-23 and 2026-11-26 decisions entries |
 
 When main is merged, rerun the build: numbers, tables and figures follow the new results. Text
 changes by hand only where a todo is.
