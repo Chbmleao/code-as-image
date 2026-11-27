@@ -1,25 +1,33 @@
 # Paper status (UFM-14)
 
-Second block, 2026-11-25. Related work, methods and results have prose and passed a fresh-context review. Spec:
-`~/.claude/specs/paper.md`. Deadline 2026-11-30, body at most 8 pages (references and appendix
-excluded), Portuguese, NeurIPS 2025 style with the `final` option.
+Final block, 2026-11-27. Every section and the appendix are written. Spec:
+`~/.claude/specs/paper-final.md`. Deadline 2026-11-30, body at most 8 pages (references and
+appendix excluded), Portuguese, NeurIPS 2025 style with the `final` option.
 
-## Sections
+## Build (2026-11-27)
 
-| Section | State |
-|---|---|
-| 2 Trabalhos relacionados, 3 Metodos | written; reviewed; fixes applied |
-| 4 Resultados, captions of Fig. 1 to 3 and Tab. 1 | written; reviewed; fixes applied |
-| Resumo, 1 Introducao, 5 Discussao, 6 Limitacoes, 7 Conclusao | written; reviewed; fixes applied |
-| Appendix | floats numbered A1, A2, ...; A1, A3, A5 and the captions still todo |
+`uv run python paper/build.py --final --overleaf` exits 0: the body ends on page 8, 15 pages in
+all, 0 todos, 0 undefined references or citations, 0 overfull lines. Two builds in a row give the
+same `numbers.tex`, tables and figures byte for byte. `uv run pytest`: 331 passed, 19 skipped.
 
-Page budget: the body ends on page 8 with the todos still in. Done: Fig. 3 moved to the appendix, Fig. 2 at 85% width, pilot and underscore example cut,
-Tab. 2 written as prose in 5.1, 4.6 trimmed (Claude intervals point to Tab. A4), repeats between
-sections 1, 2 and 6 removed. Any sentence added later needs a cut elsewhere.
+The body is full. Any sentence added needs a cut elsewhere.
 
-Open: the appendix (A1, A3, A5, captions) and the UFM todos. Planned order from the spec: 26/11 methods, data, related work, results; 27/11
-discussion, limitations, conclusion, abstract; 28/11 the three issues below and the merge of
-origin/main (ask first); 29/11 page limit, fresh-context review, final read; 30/11 delivery.
+Cut for space, in the spec's order: the literature comparison in the discussion (D8), the reason
+for temperature 0.7 (M10), the second-construct sentence (M11), the common slope and probit
+sentences (R4, now rows of the secondary table), the token ratio definition in methods (M8, kept
+in the caption of the main table), the 12 df sentence (L5). Fig. 1 is 2.0 in tall and Fig. 2 is at
+80% width.
+
+## Review (2026-11-27, four fresh-context reviewers, one lens each)
+
+| Lens | Rows | Fixed | Left, with the reason |
+|---|---|---|---|
+| Claims against sources | 9 fail, 3 unverified, 14 pass | Indentation row marked outside the plan; never-passed sample reworded (drawn before the exclusions, floor not attributed to items); hand-read caption says the 2 Sonnet false fails are on excluded items; control count per benchmark; length sentence tied to the first block; CodeOCR QA score named; the two predictions are "recorded here", not fixed earlier | Hand-read labels "conferidos pelo autor": the author reports having checked them; `results/audit/summary.md` and `docs/decisions.md` still say not checked by a person. Exercise numbers and the literature numbers rest on the notes, not on the PDFs |
+| Rubric | every required item and every must row pass | none needed | D8, M10, M11, M8, R4, L5 are the space cuts above |
+| Writing | 22 fail, 2 pass | Tabela and Figura spelled out everywhere; desvio-padrão hyphenated; "os outros seis modelos" explained; "Por isso" before the repository sentence removed | Term renames (gap, penalidade, bloco), abbreviation glosses, paragraph splits and the exercise tags stay: no room in 8 pages, and the exercise tags are required content |
+| Formatting | 8 fail, 8 pass | Appendix headings stay with their floats; `fig:claude` and `tab:sizes` referenced in the text; narrow appendix tables no longer scaled up; link boxes hidden | Figure fonts of 6 to 7 pt; the book entry has no publisher and glmmTMB has no pages (not invented); two arXiv ids not rechecked online |
+
+No second review round was run: the fixes after the review are the ones listed here.
 
 ## Overleaf
 
@@ -30,37 +38,11 @@ tectonic, which is XeTeX. pdfLaTeX has a branch in the preamble but was not test
 pdfLaTeX is installed here. Overleaf cannot run the scripts: when results change, rerun the build
 here and upload `numbers.tex`, `tables/` and `figures/` again.
 
-## Inputs still coming
-
-| Issue | Due | Fallback text if it does not arrive |
-|---|---|---|
-| UFM-33 (the DevEval harness items) | done, merged from main 2026-11-26 | The 13 items are excluded (DevEval 846 items); methods 3.5 reports it with its date |
-| UFM-35 (Qwen3.5 9B revises its first code block in image) | done, merged from main 2026-11-26 | Sensitivity sentence in 4.1 and extraction limitation, macros from results/last_block/last_block.json |
-| UFM-36 (CoderUJB Jsoup 93 fails our extraction) | done, merged from main 2026-11-26 | CoderUJB 135 items in 13 projects; methods 3.1 and 3.5 report it |
-| UFM-34 (hand read of one open model) | done, merged from main 2026-11-27 | Methods 3.5 and limitations report both reads (Sonnet, Qwen3.5 27B), labels drafted by Claude Code and not checked by a person; 10 per condition instead of 30 is a dated deviation |
-| UFM-28 (bonus: transcription, reading versus programming) | stopped 2026-11-26, fallback written | Methods 3.5 and limitations say planned and not finished, citing the 2026-11-23 and 2026-11-26 decisions entries |
-
-When main is merged, rerun the build: numbers, tables and figures follow the new results. Text
-changes by hand only where a todo is.
-
 ## Open questions
 
-- The appendix follows the references (NeurIPS convention); the body stands without it.
 - The four exercise statements are not in the repo; sections follow the UFM-14 description.
-- The style needs `[main,final]`: `final` alone leaves the footer text undefined. `main.tex`
-  replaces the NeurIPS acceptance line with "Trabalho final de disciplina, PPGCC, UFMG, 2026."
-- Truong and Koyejo 2026 has no first names or publisher in the notes, so the entry carries surnames
-  only.
-
-## Todo list as printed by the build (2026-11-27, after the UFM-34 merge)
-
-```
-TODO (7):
-  sections/appendix.tex:9  Tabela A1: todos os desvios com data (tabela escrita à mão)
-  sections/appendix.tex:16  legenda da Tabela A2a: gap por tamanho, pp, IC 95\% agrupado
-  sections/appendix.tex:22  legenda da Tabela A2b: diferenças entre tamanhos, pp, IC 95\% agrupado
-  sections/appendix.tex:39  Tabela A3: análises secundárias do plano, uma linha cada
-  sections/appendix.tex:46  legenda da Tabela A4: Claude, exploratório
-  sections/appendix.tex:50  figura do Claude
-  sections/appendix.tex:55  Tabela A5: contaminação
-```
+- `results/audit/summary.md` and `docs/decisions.md` say the hand-read labels were not checked by
+  a person; the paper says the author checked them. The docs need the same update.
+- `docs/validity_audit.md` carries figures from before the exclusions; the paper uses the current
+  JSON values.
+- The appendix follows the references (NeurIPS convention); the body stands without it.
