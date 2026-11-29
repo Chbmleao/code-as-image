@@ -33,7 +33,7 @@ DEV_PROMPT = re.compile(
 
 
 class PromptError(ValueError):
-    pass
+    """A prompt that does not follow its benchmark's template, or cannot be split."""
 
 
 def segments_coderujb(text):
@@ -48,6 +48,11 @@ def segments_coderujb(text):
 
 
 def segments_deveval(text):
+    """Split a DevEval prompt into (kind, text, fence language) pieces.
+
+    Raises PromptError when the prompt does not match the template or the pieces do not rebuild
+    it exactly.
+    """
     m = DEV_PROMPT.match(text)
     if not m:
         raise PromptError("prompt does not follow the local_infilling template")
@@ -101,6 +106,7 @@ def image_parts(segs, px, sentence, item_id, out_dir=None):
 
 
 def item_requests(bench, item, sizes, sentence, out_dir=None):
+    """Request rows for one item: the text condition, then one image condition per size."""
     try:
         segs = SPLITTERS[bench](item["text"])
     except PromptError as e:
@@ -117,6 +123,7 @@ def item_requests(bench, item, sizes, sentence, out_dir=None):
 
 
 def load_prompts(bench, path):
+    """{id: {"id", "text"}} from a benchmark prompt file."""
     with open(path, encoding="utf-8") as f:
         rows = [json.loads(line) for line in f]
     if bench == "deveval":
@@ -125,6 +132,7 @@ def load_prompts(bench, path):
 
 
 def main(argv=None):
+    """Command line entry: write requests.jsonl and the page images, or count pages only."""
     ap = argparse.ArgumentParser(prog="codeimg prompts", description=__doc__.split("\n")[0])
     ap.add_argument("--benchmark", required=True, choices=sorted(SPLITTERS))
     ap.add_argument("--source", required=True, help="benchmark prompt file")

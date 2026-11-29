@@ -20,6 +20,7 @@ _fonts = {}
 
 
 def font(px):
+    """The monospace font at px pixels, cached."""
     if px not in _fonts:
         # raqm, when Pillow has it, gives fractional advances (7.2 px for M at 12 px instead of 7),
         # so fewer columns and more pages; the basic engine renders the same on every machine
@@ -28,6 +29,7 @@ def font(px):
 
 
 def line_height(px):
+    """Row height in pixels for font size px."""
     return round(px * 1.25)
 
 
@@ -50,6 +52,7 @@ def layout(code, px):
 
 
 def render(code, px):
+    """One PIL image per page of code at font size px, empty list for empty code."""
     f, lh = font(px), line_height(px)
     pages = []
     for chunk in layout(code, px):

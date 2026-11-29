@@ -34,14 +34,19 @@ RETRIES = 3
 
 
 class StopJob(RuntimeError):
-    pass
+    """Raised when a request cannot succeed by retrying, so the whole job should stop."""
 
 
 def key(row):
+    """The (id, condition, run) key of a generation row."""
     return (row["id"], row["condition"], row["run"])
 
 
 def content(req, base_dir, images=True):
+    """OpenAI-style content parts of a request; images are inlined as base64 data URLs.
+
+    With images=False the image parts are left out.
+    """
     out = []
     for p in req["parts"]:
         if p["type"] == "text":
@@ -76,17 +81,24 @@ def post(url, body):
 
 
 class Client:
+    """A vLLM chat-completions endpoint with the sampling settings of the config."""
     def __init__(self, url, repo, cfg, base_dir):
         self.url, self.repo, self.base_dir = url, repo, base_dir
         self.exp, self.sampling = cfg["experiment"], cfg["sampling"]
 
     def body(self, parts, seed, max_tokens):
         # no system message, as in calibration (benchmarks/shared/generate.py)
+        """The JSON body of one chat completion request: a single user message, no system prompt."""
         return {"model": self.repo, "max_tokens": max_tokens, "seed": seed, **self.sampling,
                 "messages": [{"role": "user", "content": parts}],
                 "chat_template_kwargs": {"enable_thinking": False}}
 
     def reply(self, req, run):
+        """One generation row for request req at the given run, which is also its seed.
+
+        A request the server excludes (context too long, too many images) gets reply None and
+        the server message in `error`.
+        """
         t0 = time.time()
         row = {"model": self.repo, "benchmark": req["benchmark"], "id": req["id"],
                "condition": req["condition"], "run": run, "seed": run, "n_images": req["n_images"]}
@@ -102,11 +114,13 @@ class Client:
         return row
 
     def text_part_tokens(self, req):
+        """Prompt tokens of the request's text parts alone, or None if the server excludes it."""
         r = post(self.url, self.body(content(req, self.base_dir, images=False), 0, 1))
         return None if isinstance(r, tuple) else r["usage"]["prompt_tokens"]
 
 
 def read_rows(path):
+    """The rows of a JSON Lines file, or an empty list if the file does not exist."""
     if not os.path.exists(path):
         return []
     with open(path) as f:
@@ -114,11 +128,13 @@ def read_rows(path):
 
 
 def append(f, row):
+    """Write row as one JSON line and flush, so a killed job loses nothing finished."""
     f.write(json.dumps(row, ensure_ascii=False) + "\n")
     f.flush()
 
 
 def run_grid(client, requests, runs, out_path, workers):
+    """Send every (request, run) pair not already in out_path and append each row as it ends."""
     done = {key(r) for r in read_rows(out_path)}
     todo = [(q, run) for q in requests for run in range(runs) if (q["id"], q["condition"], run) not in done]
     print(f"{len(todo)} requests to send, {len(done)} already done", flush=True)
@@ -137,6 +153,7 @@ def run_grid(client, requests, runs, out_path, workers):
 
 
 def run_probes(client, requests, out_path):
+    """Record the text-part token count once per item that has an image condition."""
     done = {r["id"] for r in read_rows(out_path)}
     with open(out_path, "a") as out:
         for q in requests:
@@ -146,6 +163,7 @@ def run_probes(client, requests, out_path):
 
 
 def run_seed_check(client, requests, out_path):
+    """Send the first text request with seeds 0, 0 and 1 to see whether the seed is honoured."""
     if len(read_rows(out_path)) >= 3:
         return
     q = next(r for r in requests if r["condition"] == "text")
@@ -156,12 +174,14 @@ def run_seed_check(client, requests, out_path):
 
 
 def hf_revision(repo):
+    """The commit hash of the cached Hugging Face snapshot of repo, or None if not cached."""
     ref = os.path.join(os.environ.get("HF_HOME", ""), "hub", "models--" + repo.replace("/", "--"),
                        "refs", "main")
     return open(ref).read().strip() if os.path.exists(ref) else None
 
 
 def versions():
+    """Installed versions of the packages that affect generation; None for a missing one."""
     out = {}
     for pkg in ("vllm", "torch", "transformers", "pillow"):
         try:
@@ -172,6 +192,7 @@ def versions():
 
 
 def main(argv=None):
+    """Command line entry: generate every reply of a requests file against a running server."""
     ap = argparse.ArgumentParser(prog="codeimg generate", description=__doc__.split("\n")[0])
     ap.add_argument("--model", required=True, help="short name from configs/experiment.toml")
     ap.add_argument("--requests", required=True, help="requests.jsonl from codeimg prompts")

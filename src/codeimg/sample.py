@@ -31,6 +31,7 @@ def largest_remainder(sizes, n):
 
 
 def stratified(strata, n, rng):
+    """(sorted picked ids, allocation per stratum) for n ids drawn from strata with rng."""
     alloc = largest_remainder({k: len(v) for k, v in strata.items()}, n)
     picked = []
     for k in sorted(strata):
@@ -39,16 +40,19 @@ def stratified(strata, n, rng):
 
 
 def read_lines(path):
+    """The whitespace-separated tokens of a text file, one id each."""
     with open(path) as f:
         return f.read().split()
 
 
 def read_jsonl(path):
+    """The rows of a JSON Lines file."""
     with open(path) as f:
         return [json.loads(line) for line in f]
 
 
 def deveval_strata(buckets):
+    """In-range DevEval ids grouped by Qwen3.5 prompt-token bucket, keyed "lo-hi"."""
     ids = read_lines(RESULTS.format("deveval", "inrange_ids.txt"))
     tokens = {r["id"]: r["qwen35"] for r in read_jsonl(RESULTS.format("deveval", "prompt_counts.jsonl"))}
     strata = defaultdict(list)
@@ -61,6 +65,7 @@ def deveval_strata(buckets):
 
 
 def coderujb_strata():
+    """Final CoderUJB task ids grouped by project."""
     ids = set(read_lines(RESULTS.format("coderujb", "final_ids.txt")))
     strata = defaultdict(list)
     for r in read_jsonl(RESULTS.format("coderujb", "gold_results.jsonl")):
@@ -78,6 +83,7 @@ def smoke(block, pages, n, rng):
 
 
 def write(path, ids):
+    """Write ids to path, one per line, creating the directory."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         f.write("\n".join(ids) + "\n")
@@ -96,6 +102,7 @@ def build(cfg, pages_by_bench):
 
 
 def main(argv=None):
+    """Command line entry: write the manifests of every sample and benchmark."""
     ap = argparse.ArgumentParser(prog="codeimg sample", description=__doc__.split("\n")[0])
     ap.add_argument("--pages-deveval", required=True, help="prompts --count-only output, all items")
     ap.add_argument("--pages-coderujb", required=True)

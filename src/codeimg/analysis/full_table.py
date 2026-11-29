@@ -33,6 +33,7 @@ NOT_GRADED = {"request_error", "no_reply", "no_code"}
 
 
 def read_ids(path):
+    """The whitespace-separated item ids of a manifest."""
     with open(path) as f:
         return f.read().split()
 
@@ -71,6 +72,7 @@ def check(rows, expected):
 
 
 def build(args, cfg):
+    """Concatenate block 1 and the rest per benchmark, check the grid, write checks.json."""
     models = [m["repo"] for m in cfg["models"].values()]
     conditions = ["text"] + [f"image{s}" for s in cfg["experiment"]["sizes"]]
     manifests = os.path.join(config.ROOT, "manifests")
@@ -125,10 +127,12 @@ def rescore(rows_by_bench, keys_by_bench, grades, extract_differs):
 
 
 def load_table(out_dir):
+    """{benchmark: rows} of the full table in out_dir."""
     return {b: read_jsonl(os.path.join(out_dir, f"{b}.collected.jsonl")) for b in BENCHES}
 
 
 def main(argv=None):
+    """Command line entry: build the full table, draw the re-score sample, or compare a re-score."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="mode", required=True)
     b = sub.add_parser("build")

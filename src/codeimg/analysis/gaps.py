@@ -45,6 +45,8 @@ def output_lengths(data):
 
 
 def benchmark_gaps(data, lengths, buckets, seed, n_boot):
+    """Every gap statistic of one benchmark: rates, ranks, per-size and pooled gaps, tokens,
+    leave-one-project-out, length buckets, floor and ceiling shares and scoring shares."""
     b, models, conds = data["benchmark"], data["models"], data["conditions"]
     sizes = conds[1:]
     items, projects = data["items"], data["projects"]

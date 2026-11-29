@@ -59,6 +59,7 @@ MANIFESTS = os.path.join(ROOT, "manifests")
 
 
 def name(m):
+    """The display name of a model id; unknown ids are returned as they are."""
     return ds.NAMES.get(m, m)
 
 
@@ -121,6 +122,7 @@ def answers(b, rows, items):
 
 
 def prep(args):
+    """Write the <benchmark>_answers.csv files that analysis/reliability.R reads."""
     for b in args.bench or ds.BENCHES:
         rows = ds.read_jsonl(os.path.join(args.full, f"{b}.collected.jsonl"))
         out = answers(b, rows, design(b))
@@ -135,6 +137,7 @@ def quantile(sorted_values, p):
 
 
 def summarize(values):
+    """{median, lo, hi}: the median and the 95% equal-tailed interval of the values."""
     v = sorted(values)
     return {"median": quantile(v, 0.5), "lo": quantile(v, 0.025), "hi": quantile(v, 0.975)}
 
@@ -167,6 +170,7 @@ def error_variance(c, d):
 
 
 def g_random(c, d):
+    """G coefficient for ranking models when the models are a random sample."""
     return c["s2_model"] / (c["s2_model"] + error_variance(c, d))
 
 
@@ -178,6 +182,7 @@ def g_finite(c, effects, d):
 
 
 def sample_variance(ys):
+    """Unbiased variance of ys, with divisor n - 1."""
     mu = math.fsum(ys) / len(ys)
     return math.fsum((y - mu) ** 2 for y in ys) / (len(ys) - 1)
 
@@ -248,6 +253,7 @@ def swap_probability(text, image):
 
 
 def read_csv(path, fields):
+    """The rows of a CSV file as dicts; raises ValueError if a required column is missing."""
     with open(path, encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
     if rows and not set(fields) <= set(rows[0]):
@@ -343,6 +349,7 @@ def sensitivity(main, alt):
 
 
 def condition_report(data, c, draws, d):
+    """Variance components, G coefficients, reliability and run measures of one condition."""
     cells = {m: data["cells"][m][c] for m in data["models"]}
     out = {"components": {}, "g_random": {}, "g_finite": {}}
     for prior in PRIORS:
@@ -377,6 +384,7 @@ def condition_report(data, c, draws, d):
 
 
 def rounded(x):
+    """x with every float rounded to 6 decimals, recursively."""
     if isinstance(x, float):
         return round(x, 6)
     if isinstance(x, dict):
@@ -387,6 +395,7 @@ def rounded(x):
 
 
 def build(scratch, out_dir, benches=ds.BENCHES):
+    """The reliability report of every benchmark as a dict, from the answers CSVs and R's draws."""
     diag = read_csv(os.path.join(out_dir, "mcmc_diagnostics.csv"), DIAG_FIELDS)
     sim_path = os.path.join(out_dir, "sim_check.csv")
     sim = read_csv(sim_path, ("component",)) if os.path.exists(sim_path) else []
@@ -418,24 +427,29 @@ def build(scratch, out_dir, benches=ds.BENCHES):
 
 
 def fmt(s, digits=4):
+    """A summary as "median (lo to hi)"."""
     return f"{s['median']:.{digits}f} ({s['lo']:.{digits}f} to {s['hi']:.{digits}f})"
 
 
 def fmt_rank(r):
+    """A rank with its interval as "rank (lo to hi)"."""
     return f"{r['rank']:g} ({r['lo']:g} to {r['hi']:g})"
 
 
 def opt(x, digits=3):
+    """x with the given decimals, or n/a for None."""
     return "n/a" if x is None else f"{x:.{digits}f}"
 
 
 def excluded_note(rep):
+    """The sentence fragment that names the excluded items of the report, or an empty string."""
     parts = [f"{v['excluded']['count']} {ds.TITLES[b]} ({EXCLUDED_ON[b]})"
              for b, v in rep["benchmarks"].items() if v.get("excluded", {}).get("count")]
     return f", minus the {' and '.join(parts)} items excluded in docs/decisions.md" if parts else ""
 
 
 def to_markdown(rep):
+    """The reliability report as markdown text."""
     out = [
         "# Reliability",
         "",
@@ -562,6 +576,7 @@ def to_markdown(rep):
 
 
 def report(args):
+    """Write reliability.json and findings.md."""
     rep = build(args.scratch, args.out)
     os.makedirs(args.out, exist_ok=True)
     for fname, text in (("reliability.json", json.dumps(rep, indent=1) + "\n"),
@@ -573,6 +588,7 @@ def report(args):
 
 
 def main(argv=None):
+    """Command line entry: run prep or report."""
     ap = argparse.ArgumentParser(description="Reliability analysis of the full answer table")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("prep")

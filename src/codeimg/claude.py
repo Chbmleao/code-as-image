@@ -46,6 +46,10 @@ def custom_id(key, attempt):
 
 
 def content(req, base_dir, images=True):
+    """Anthropic content blocks of a request; images are inlined as base64 PNG.
+
+    With images=False the image blocks are left out.
+    """
     out = []
     for p in req["parts"]:
         if p["type"] == "text":
@@ -65,10 +69,12 @@ def settings(m):
 
 
 def params(m, req, base_dir):
+    """The Messages API parameters of one request: the model settings plus its single message."""
     return {**settings(m), "messages": [{"role": "user", "content": content(req, base_dir)}]}
 
 
 def cost(m, usage):
+    """Cost in US dollars of one reply's usage at the model's prices; cache tokens are input."""
     tokens_in = (usage["input_tokens"] + (usage["cache_creation_input_tokens"] or 0)
                  + (usage["cache_read_input_tokens"] or 0))
     return (tokens_in * m["price_in"] + usage["output_tokens"] * m["price_out"]) / 1e6
@@ -87,6 +93,8 @@ def fail_reason(stop_reason, output_tokens, thinking_tokens, budget):
 
 
 def account_error(etype, code, message):
+    """True for a billing, credit or spend-limit error, which waits for credit instead of
+    using up a resubmission."""
     return etype == "billing_error" or bool(ACCOUNT.search(code or "")) or bool(
         ACCOUNT.search(message or ""))
 
@@ -105,22 +113,28 @@ class Run:
                 os.makedirs(os.path.dirname(self.gen_path(b)), exist_ok=True)
 
     def gen_path(self, bench):
+        """Path of the generation rows of this model for one benchmark."""
         return os.path.join(self.dir, bench, "gen", f"claude_{self.short}.jsonl")
 
     def base_dir(self, bench):
+        """The directory of one benchmark, which holds its requests and page images."""
         return os.path.join(self.dir, bench)
 
     def log(self):
+        """Every record of the run log."""
         return read_rows(self.log_path)
 
     def write_log(self, rec):
+        """Append one record to the run log."""
         with open(self.log_path, "a") as f:
             append(f, rec)
 
     def rows(self):
+        """The generation rows of this model over both benchmarks."""
         return [r for b in BENCHES for r in read_rows(self.gen_path(b))]
 
     def done(self):
+        """Keys (benchmark, id, condition, run) that already have a generation row."""
         return {(r["benchmark"], r["id"], r["condition"], r["run"]) for r in self.rows()}
 
     def state(self):
@@ -141,6 +155,10 @@ class Run:
         return attempts, open_, failures
 
     def pending(self, run):
+        """(request, key) pairs of one run still to be sent.
+
+        Leaves out keys that are done, in an open batch, or past the resubmission limit.
+        """
         _, open_, failures = self.state()
         in_flight = {tuple(a["key"]) for b in open_ for a in b["requests"]}
         done = self.done()
@@ -153,6 +171,7 @@ class Run:
         return out
 
     def counts(self):
+        """The logged token counts by (benchmark, id, condition)."""
         return {tuple(r["request"]): r for r in self.log() if r["kind"] == "count"}
 
 
@@ -241,6 +260,7 @@ def code_version():
 
 
 def sdk_version():
+    """Installed version of the anthropic SDK, or None if it is not installed."""
     try:
         return metadata.version("anthropic")
     except metadata.PackageNotFoundError:
@@ -372,6 +392,11 @@ def submit(client, run, run_index, balance, cost_rows, yes, ceiling=False):
 
 
 def result_row(run, q, key, msg):
+    """(generation row, log detail) for a succeeded request.
+
+    Exits when a model with an output budget returns no thinking_tokens, since the budget rule
+    cannot be applied without them.
+    """
     u = msg.usage
     thinking = u.output_tokens_details.thinking_tokens if u.output_tokens_details else None
     usage = {"input_tokens": u.input_tokens, "output_tokens": u.output_tokens,
@@ -400,6 +425,7 @@ def result_row(run, q, key, msg):
 
 
 def error_row(run, q, key, message):
+    """The generation row of a request that failed for good, with fail_reason request_error."""
     return {"model": run.m["model"], "benchmark": key[0], "id": q["id"],
             "condition": q["condition"], "run": key[3], "seed": None, "n_images": q["n_images"],
             "reply": None, "finish_reason": None, "prompt_tokens": None, "output_tokens": None,
@@ -464,6 +490,7 @@ def fetch(client, run, wait=False, poll=300):
 
 
 def main(argv=None):
+    """Command line entry: run one step (count, submit, fetch or adopt) for one model."""
     ap = argparse.ArgumentParser(prog="codeimg claude", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="step", required=True)
     for name in ("count", "submit", "fetch", "adopt"):

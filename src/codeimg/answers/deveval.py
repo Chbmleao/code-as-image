@@ -59,6 +59,8 @@ def _string_lines(code):
 def adjust_indent(code, new_indent):
     # pass_k.py's version shifts string lines that sit left of the code (alembic's
     # testing/env.py), which moves the code too deep and changes the string; leave those alone
+    """Dedent code and indent it by new_indent spaces, leaving lines inside strings alone when
+    shifting them would change the string."""
     out = textwrap.indent(textwrap.dedent(code), " " * new_indent)
     inside = _string_lines(code)
     if not inside:
@@ -74,6 +76,7 @@ def adjust_indent(code, new_indent):
 
 def drop_docstring(body):
     # body_position starts after the original docstring, which stays in the file
+    """The body without its leading docstring, unchanged if it has none or does not parse."""
     code = textwrap.dedent(body)
     try:
         first = ast.parse(code).body[0]
@@ -151,6 +154,7 @@ FIELDS = ("project_path", "completion_path", "body_position", "tests")
 
 
 def load_items(path):
+    """{namespace: item} from a data.jsonl file, with the body_position corrections applied."""
     with open(path, encoding="utf-8") as f:
         items = {r["namespace"]: r for r in map(json.loads, f)}
     for ns, span in BODY_POSITION_FIX.items():

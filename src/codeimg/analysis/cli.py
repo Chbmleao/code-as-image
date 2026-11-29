@@ -58,6 +58,7 @@ from codeimg.analysis import report as rpt
 
 
 def gaps(args):
+    """Write gaps.json for the main or Claude models; the main ones also get a CSV and figures."""
     cfg = config.load()
     if args.models == "claude":
         inputs = inp.read_claude(cfg, args.claude_full)
@@ -77,6 +78,7 @@ def gaps(args):
 
 
 def prep(args):
+    """Write the <benchmark>_answers.csv files that analysis/glmm_main.R reads."""
     cfg = config.load()
     if args.models == "all":
         inputs = inp.read_line(cfg, args.full, args.claude_full)
@@ -91,11 +93,13 @@ def prep(args):
 
 
 def ranks(args):
+    """Write ranks.json for the 7-model line."""
     rep = gp.ranks_report(inp.read_line(config.load(), args.full, args.claude_full))
     inp.write_json(os.path.join(args.out, "ranks.json"), rep)
 
 
 def replies(args):
+    """Write replies.json, the Claude reply measures from the run directory."""
     collected = {b: ds.read_jsonl(os.path.join(args.claude_full, f"{b}.collected.jsonl"))
                  for b in ds.BENCHES}
     rep = rpl.replies_report(config.load(), args.run_dir, collected)
@@ -103,6 +107,7 @@ def replies(args):
 
 
 def contamination(args):
+    """Write contamination.json and the flags CSV; the 7-model line gets the copy flags only."""
     cfg = config.load()
     if args.models == "all":
         line = inp.read_line(cfg, args.full, args.claude_full)
@@ -121,6 +126,7 @@ def contamination(args):
 
 
 def report(args):
+    """Write the findings markdown: findings.md for the main models, the Claude report for all."""
     if args.models == "all":
         inputs = rpt.read_report_inputs(args.out, rpt.CLAUDE_REPORT_INPUTS)
         main = rpt.read_report_inputs(inp.OUT, {f: rpt.REPORT_INPUTS[f]
@@ -142,6 +148,7 @@ COMMANDS = {"gaps": gaps, "prep": prep, "contamination": contamination, "ranks":
 
 
 def main(argv=None):
+    """Command line entry: run one analysis command."""
     ap = argparse.ArgumentParser(description="Main analysis of the full answer table")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("gaps")

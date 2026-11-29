@@ -58,6 +58,7 @@ def extract(reply, signature):
 
 
 def load_items(path):
+    """{task_id: item} from an items.jsonl file."""
     with open(path, encoding="utf-8") as f:
         return {r["task_id"]: r for r in map(json.loads, f)}
 
@@ -77,5 +78,6 @@ def answer(g, it, key):
 
 
 def gold_answer(it, _source_root=None):
+    """The answer row that holds the reference solution, for checking the grader."""
     return {**it, "task_id": f"gold__{it['task_id']}", "model": "gold", "id": it["task_id"],
             "condition": "gold", "run": 0, "defines_target": True}

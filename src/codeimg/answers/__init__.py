@@ -13,15 +13,18 @@ import os
 
 
 def answer_key(model, item_id, condition, run):
+    """The unique key of one generation, shared by the answer, grade and collected rows."""
     return f"{model.replace('/', '__')}__{item_id}__{condition}__r{run}"
 
 
 def read_jsonl(path):
+    """The rows of a JSON Lines file."""
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f]
 
 
 def main(argv=None):
+    """Command line entry: write answers.jsonl and skipped.jsonl for the grader."""
     ap = argparse.ArgumentParser(prog="codeimg answers")
     ap.add_argument("--benchmark", required=True, choices=["coderujb", "deveval"])
     ap.add_argument("--items", required=True,

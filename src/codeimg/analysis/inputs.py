@@ -39,10 +39,12 @@ def _claude_names():
 
 
 def name(m):
+    """The display name of a model id; unknown ids are returned as they are."""
     return ds.NAMES[m] if m in ds.NAMES else _claude_names().get(m, m)
 
 
 def claude_set(cfg):
+    """The Claude model ids of the config; raises ValueError if it has no [claude] table."""
     if "claude" not in cfg:
         raise ValueError("--models all or claude needs the [claude] table of the config")
     return [m["model"] for m in config.claude_models(cfg).values()]
@@ -59,6 +61,7 @@ def model_set(cfg, which="main"):
 
 
 def conditions(cfg):
+    """The condition names in order: text, then one image condition per size."""
     return ["text"] + [f"image{s}" for s in cfg["experiment"]["sizes"]]
 
 
@@ -71,11 +74,13 @@ def grid_parts(b, cfg, models, manifests=MANIFESTS, dstudy=DSTUDY):
 
 
 def read_lengths(b):
+    """{item id: Qwen3.5 prompt tokens of the text prompt} for one benchmark."""
     return {r["id"]: r[LENGTH_COLUMN]
             for r in ds.read_jsonl(os.path.join(ROOT, PROMPT_COUNTS.format(b=b)))}
 
 
 def check_models(b, rows, models):
+    """Raise ValueError if any of the models has no row."""
     have = Counter(r["model"] for r in rows)
     empty = [name(m) for m in models if not have[m]]
     if empty:
@@ -156,6 +161,10 @@ def load_claude(b, rows, items, cfg):
 
 
 def build_cells(b, rows, items, models, conds):
+    """The data dict of one benchmark: items, projects, cells[m][c][j] (passes by run) and tokens.
+
+    tokens holds each item's run-0 prompt tokens; rows are kept as given.
+    """
     pos = {i: j for j, (i, _, _) in enumerate(items)}
     runs = defaultdict(list)
     tokens = {m: {c: [None] * len(items) for c in conds} for m in models}
@@ -173,6 +182,7 @@ def build_cells(b, rows, items, models, conds):
 
 
 def read_inputs(cfg, full, benches=ds.BENCHES):
+    """{benchmark: (data, lengths)} for the main models, read from the full table in full."""
     models, conds = model_set(cfg), conditions(cfg)
     out = {}
     for b in benches:
@@ -183,12 +193,14 @@ def read_inputs(cfg, full, benches=ds.BENCHES):
 
 
 def read_claude(cfg, claude_full, benches=ds.BENCHES):
+    """{benchmark: (data, lengths)} for the Claude models alone."""
     return {b: (load_claude(b, ds.read_jsonl(os.path.join(claude_full, f"{b}.collected.jsonl")),
                             rel.design(b), cfg), read_lengths(b))
             for b in benches}
 
 
 def read_line(cfg, full, claude_full, benches=ds.BENCHES):
+    """{benchmark: data} for the 7-model line."""
     return {b: load_line(b, ds.read_jsonl(os.path.join(full, f"{b}.collected.jsonl")),
                          ds.read_jsonl(os.path.join(claude_full, f"{b}.collected.jsonl")),
                          rel.design(b), cfg)
@@ -207,6 +219,7 @@ def rounded(x, key=None):
 
 
 def write_json(path, obj):
+    """Write obj as indented JSON with rounded numbers, creating the directory; print the path."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write(json.dumps(rounded(obj), indent=1) + "\n")

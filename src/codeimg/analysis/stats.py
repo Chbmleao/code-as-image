@@ -44,6 +44,7 @@ def cluster_t(values, labels, level=LEVEL):
 
 
 def item_t(values, level=LEVEL):
+    """Mean of values with the ordinary paired t interval, every item its own cluster."""
     return cluster_t(values, list(range(len(values))), level)
 
 
@@ -93,6 +94,7 @@ def scores(data):
 
 
 def mean(xs):
+    """The mean, summed exactly with fsum."""
     return math.fsum(xs) / len(xs)
 
 
@@ -103,6 +105,8 @@ def differences(y, a, b):
 
 
 def test_row(model, values, projects, **extra):
+    """The result row of one model's per-item values: estimate with the clustered and item-level
+    intervals and p-values. Extra keyword arguments are copied into the row."""
     c = cluster_t(values, projects)
     i = item_t(values)
     return {"model": inp.name(model), "repo": model, **extra, "est": c["est"], "n": c["n"],
@@ -111,6 +115,7 @@ def test_row(model, values, projects, **extra):
 
 
 def adjust(rows, how, key):
+    """Add corrected p-values to rows in place under key, Holm or BH over the cluster p-values."""
     ps = [r["cluster"]["p"] for r in rows]
     for r, q in zip(rows, (holm if how == "holm" else bh)(ps)):
         r[key] = q
@@ -128,6 +133,7 @@ def pooled(d_by_model, groups, seed, n_boot):
 
 
 def bucket_of(n, buckets):
+    """Index of the bucket [lo, hi) that holds n; raises ValueError if there is none."""
     for k, (lo, hi) in enumerate(buckets):
         if lo <= n < hi:
             return k
@@ -135,12 +141,14 @@ def bucket_of(n, buckets):
 
 
 def check_lengths(b, items, lengths):
+    """Raise ValueError if an item has no prompt length."""
     missing = [i for i in items if i not in lengths]
     if missing:
         raise ValueError(f"{b}: no prompt count for {len(missing)} item(s), first {missing[0]}")
 
 
 def spread(values):
+    """{median, q1, q3} of the values."""
     v = sorted(values)
     return {"median": rel.quantile(v, 0.5), "q1": rel.quantile(v, 0.25),
             "q3": rel.quantile(v, 0.75)}

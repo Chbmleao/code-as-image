@@ -87,6 +87,7 @@ def collect(bench, models, requests, runs, gen_rows, answers, skipped, grades):
 
 
 def main(argv=None):
+    """Command line entry: join generations, answers and grades into one row per answer."""
     ap = argparse.ArgumentParser(prog="codeimg collect", description=__doc__.split("\n")[0])
     ap.add_argument("--benchmark", required=True, choices=["coderujb", "deveval"])
     ap.add_argument("--requests", required=True)

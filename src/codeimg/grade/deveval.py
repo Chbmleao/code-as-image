@@ -51,6 +51,7 @@ def run_item(src_root, item):
 
 
 def grade_one(pristine, work, a):
+    """Splice one answer into its file, run the item and restore the file; return the grade row."""
     src = os.path.join(pristine, a["completion_path"])
     dst = os.path.join(work, a["completion_path"])
     lines = open(src).readlines()
@@ -81,6 +82,7 @@ def read_done(out_path):
 
 
 def grade(ans_path, pristine, work, out_path, workers):
+    """Grade every answer not yet in out_path, one thread per repo, writing each row as it ends."""
     answers = [json.loads(l) for l in open(ans_path)]
     for a in answers:
         shutil.copy2(os.path.join(pristine, a["completion_path"]),
@@ -117,6 +119,7 @@ def grade(ans_path, pristine, work, out_path, workers):
 
 
 def main():
+    """Command line entry: ANSWERS_JSONL PRISTINE_ROOT WORK_ROOT OUT_JSONL [WORKERS]."""
     ans_path, pristine, work, out_path = sys.argv[1:5]
     workers = int(sys.argv[5]) if len(sys.argv) > 5 else 8
     grade(ans_path, pristine, work, out_path, workers)

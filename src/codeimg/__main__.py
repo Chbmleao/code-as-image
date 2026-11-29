@@ -7,6 +7,7 @@ STAGES = ["prompts", "sample", "generate", "claude", "answers", "collect"]
 
 
 def main():
+    """Run the stage named by the first argument with the remaining arguments."""
     if len(sys.argv) < 2 or sys.argv[1] not in STAGES:
         sys.exit(f"usage: python -m codeimg {{{','.join(STAGES)}}} [args]")
     importlib.import_module(f"codeimg.{sys.argv[1]}").main(sys.argv[2:])

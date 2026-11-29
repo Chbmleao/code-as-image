@@ -38,29 +38,38 @@ def pp(x, sign=True):
 
 
 def num(x, digits=3):
+    """x with the given decimals, or n/a for None."""
     return "n/a" if x is None else f"{x:.{digits}f}"
 
 
 def pval(p):
+    """A p-value with 3 significant digits, or n/a for None."""
     return "n/a" if p is None else f"{p:.3g}"
 
 
 def interval(lo, hi, fmt=pp):
+    """"[lo, hi]" with each end formatted by fmt, or n/a when lo is None."""
     return "n/a" if lo is None else f"[{fmt(lo)}, {fmt(hi)}]"
 
 
 def md_table(header, rows):
+    """Markdown table lines for a header and rows, with a trailing blank line."""
     out = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     out += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows]
     return out + [""]
 
 
 def gap_cells(r):
+    """The estimate, cluster interval and p of a test row, formatted for a table."""
     c = r["cluster"]
     return [pp(r["est"]), interval(c["lo"], c["hi"]), pval(c["p"])]
 
 
 def read_report_inputs(out, wanted=None):
+    """{name: parsed JSON} of the input files in out.
+
+    Raises ValueError naming the command to run when one is missing.
+    """
     got = {}
     for f, cmd in (wanted or REPORT_INPUTS).items():
         path = os.path.join(out, f)
@@ -72,6 +81,7 @@ def read_report_inputs(out, wanted=None):
 
 
 def main_table(g, gl):
+    """The main gap table: one row per model with its logit contrast, plus the mean of models."""
     contrast = {inp.name(r["model"]): r for r in gl["contrast"]}
     rows = []
     for r in g["main"]:
@@ -91,6 +101,7 @@ def main_table(g, gl):
 
 
 def size_tables(g, sizes_note, diffs_note):
+    """The per-size gap table and the size difference table."""
     out = [f"Gap per image size ({sizes_note}):", ""]
     out += md_table(["Model", "Size", "Gap pp", "Cluster 95% CI", "p", "BH p"],
                     [[r["model"], r["size"]] + gap_cells(r) + [pval(r["bh"])] for r in g["sizes"]])
@@ -116,6 +127,7 @@ def token_table(g, models, sizes, ratio_note, extra=None):
 
 
 def lopo_table(g):
+    """The leave-one-project-out table, or no lines if there is none."""
     if not g["lopo"]:
         return []
     out = ["Leave one project out (gap over sizes without that project):", ""]
@@ -124,6 +136,7 @@ def lopo_table(g):
 
 
 def floor_table(g, models):
+    """The floor and ceiling table: share of items with no run passing / every run passing."""
     out = ["Floor and ceiling: share of items (%) with no run passing / every run passing:", ""]
     fc = g["floor_ceiling"]
     conds = list(fc[models[0]])
@@ -133,6 +146,7 @@ def floor_table(g, models):
 
 
 def scoring_table(b, g, models):
+    """The table of empty, truncated and no-code shares per model and condition."""
     out = ["Scoring shares (%): empty / truncated / no code"
            + (" / no def line of the target" if b == "deveval" else "") + ":", ""]
     keys = ["empty", "truncated", "no_code"] + (["no_def_line"] if b == "deveval" else [])
@@ -143,11 +157,13 @@ def scoring_table(b, g, models):
 
 
 def excluded_note(b, v):
+    """The note on excluded items of a benchmark, or an empty string if none."""
     n = v.get("excluded", {}).get("count", 0)
     return f" ({n} excluded, see docs/decisions.md {rel.EXCLUDED_ON[b]})" if n else ""
 
 
 def gaps_sections(b, g, gl):
+    """The markdown lines for one benchmark's gaps: tables, rates, tokens, length and scoring."""
     conds = list(g["rates"])
     models = [r["model"] for r in g["main"]]
     out = [f"### {BENCH_TITLES.get(b, b)}", "",
@@ -187,6 +203,7 @@ def gaps_sections(b, g, gl):
 
 
 def glmm_sections(b, v, item_flags=True):
+    """The markdown lines for one benchmark's GLMM results."""
     out = [f"### {BENCH_TITLES.get(b, b)}", "",
            (f"{v['n_cells']} cells, {v['n_items']} items, {v['n_clusters']} clusters, "
            f"log-likelihood {num(v['loglik'], 1)}."), ""]
@@ -232,6 +249,7 @@ def glmm_sections(b, v, item_flags=True):
 
 
 def contamination_sections(b, v, top):
+    """The markdown lines for one benchmark's copy flags and the removal checks."""
     out = [f"### {BENCH_TITLES.get(b, b)}", "",
            (f"{v['copy_answers']} text answers copy the reference exactly, on "
            f"{v['copied_items']} items."), ""]
@@ -278,6 +296,7 @@ def removal_tables(v):
 
 
 def findings(inputs):
+    """The main findings markdown from the parsed gaps, glmm and contamination reports."""
     g, gl, c = inputs["gaps"], inputs["glmm"], inputs["contamination"]
     s = g["settings"]
     out = ["# Main analysis findings", "",
@@ -307,6 +326,7 @@ def findings(inputs):
 
 
 def rank_sections(b, v):
+    """The markdown lines for one benchmark's rates, ranks and rank intervals."""
     conds = list(v["ranks"])
     out = [f"### {BENCH_TITLES.get(b, b)}", "",
            (f"{v['n_items']} items{excluded_note(b, v)} in {v['n_clusters']} clusters, "
@@ -384,10 +404,12 @@ def open_closed(v, cov, claude):
 
 
 def excludes_zero(lo, hi):
+    """Whether an interval has both ends and lies on one side of 0."""
     return lo is not None and hi is not None and (lo > 0 or hi < 0)
 
 
 def c_reading(c):
+    """The plain-words reading of the contrast interval c for Claude against the open models."""
     if c["lo"] > 0:
         return "Claude loses less (interval above 0)"
     if c["hi"] < 0:
@@ -396,6 +418,7 @@ def c_reading(c):
 
 
 def claude_gap_sections(b, g, gl, g5, gl5):
+    """The markdown lines for one benchmark's Claude gaps, with the open models for comparison."""
     models = [r["model"] for r in g["main"]]
     sizes = [c for c in g["rates"] if c not in ("text", "image")]
     errors = sum(n for x in g["request_errors"].values() for n in x.values())
@@ -419,6 +442,7 @@ def claude_gap_sections(b, g, gl, g5, gl5):
 
 
 def claude_contamination_sections(b, g):
+    """The markdown lines for one benchmark's Claude text rate and copy flags."""
     k = g["contamination"]
     rows = [[m, pp(g["rates"]["text"][m], False), pp(g["floor_ceiling"][m]["text"]["all"], False),
              f"{k['flagged'][m]} of {g['n_items']}",
@@ -438,6 +462,7 @@ def claude_contamination_sections(b, g):
 
 
 def control_note(m, c, n_items):
+    """A note for a model whose matched random removal could not remove as many items as flagged."""
     pool = n_items - c["flagged"]
     note = (f"{m} has {pool} unflagged items, so each draw removes {c['removed_per_draw']} of "
             f"the {c['flagged']} it should")
@@ -448,10 +473,12 @@ def control_note(m, c, n_items):
 
 
 def count_cell(counts):
+    """A Counter as "key n" pairs in key order, or 0 if empty."""
     return ", ".join(f"{k} {n}" for k, n in sorted(counts.items())) or "0"
 
 
 def reply_sections(b, rp, g):
+    """The markdown lines for one benchmark's Claude reply measures."""
     models = list(rp)
     conds = list(rp[models[0]])
     out = [f"### {BENCH_TITLES.get(b, b)}", ""]
@@ -477,6 +504,7 @@ def reply_sections(b, rp, g):
 
 
 def glmm_compare_rows(v):
+    """The (label, value) rows that compare one benchmark's GLMM across the two lines."""
     w, ic, lrt, ho, pr = v["wald"], v["item_condition_sd"], v["lrt"], v["heldout"], v["probit"]
     rows = [("Equal contrasts (Wald)",
              f"chi2 {num(w['stat'], 2)} on {w['df']} df, p {pval(w['p'])}"),
@@ -494,6 +522,7 @@ def glmm_compare_rows(v):
 
 
 def line_sections(inputs, gl5):
+    """The markdown lines for the 7-model line, with the 5-model GLMM for comparison."""
     r, gl = inputs["ranks"], inputs["glmm"]
     s = r["settings"]
     dropped = ", ".join(f"{BENCH_TITLES.get(b, b)} {v['dropped']['count']}"
@@ -521,6 +550,7 @@ def line_sections(inputs, gl5):
 
 
 def rank_and_flag_sections(inputs, g5):
+    """The markdown lines for the 7-model line's ranks and copy flags."""
     r, c = inputs["ranks"], inputs["contamination"]
     s = r["settings"]
     models = s["models"]
@@ -617,6 +647,7 @@ def check_claude_flags(g, line_c):
 
 
 def claude_findings(inputs, main, cov, claude):
+    """The Claude extension findings markdown from the parsed reports."""
     g, rp, gl = inputs["gaps"], inputs["replies"], inputs["glmm"]
     g5, gl5 = main["gaps"], main["glmm"]
     check_line(inputs)

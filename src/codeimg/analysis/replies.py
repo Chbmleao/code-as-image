@@ -10,6 +10,7 @@ from codeimg.analysis import stats as st
 
 
 def reply_cell():
+    """A new, empty accumulator for the replies of one model, benchmark and condition."""
     return {"replies": 0, "request_errors": 0, "refusals": Counter(), "max_tokens": 0,
             "over_budget": 0, "other_stops": Counter(), "thinking": 0, "output": 0,
             "with_thinking": 0, "plain": [], "cache_creation_tokens": 0, "cache_read_tokens": 0}

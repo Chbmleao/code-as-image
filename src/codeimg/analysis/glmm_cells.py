@@ -45,6 +45,7 @@ def block_cells(benchmark, rows, ids, labels):
 
 
 def write_csv(path, header, rows):
+    """Write header and rows to path as CSV, creating the directory."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
@@ -53,6 +54,7 @@ def write_csv(path, header, rows):
 
 
 def main(argv=None):
+    """Command line entry: write the design and block-1 cell CSVs that the GLMM check reads."""
     ap = argparse.ArgumentParser(description="Design and block-1 cell CSVs for the GLMM check")
     ap.add_argument("--block", default="results/block1")
     ap.add_argument("--manifests", default="manifests/block1")

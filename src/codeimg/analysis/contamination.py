@@ -130,6 +130,10 @@ def flag2_overlap(models, items, modes, flags):
 
 
 def read_item_modes(path):
+    """{benchmark: {(model, item): mode}} from the GLMM's item:model CSV.
+
+    Raises ValueError if the file is missing, since analysis/glmm_main.R has to run first.
+    """
     if not os.path.exists(path):
         raise ValueError(f"{path} is missing: run analysis/glmm_main.R first")
     rows = rel.read_csv(path, ("benchmark", "item", "model", "mode"))
@@ -216,6 +220,8 @@ def removal_checks(b, data, lengths, flags, seed, n_draws):
 
 def contamination_report(inputs, copies_by_bench, modes, seed=CONTROL_SEED,
                          n_draws=None):
+    """The contamination report of the main models: copy flags, the gaps without the flagged
+    items against a matched random removal, and the overlap with the GLMM flag."""
     n_draws = n_draws or CONTROL["draws"]
     rep = {"settings": {"control_draws": n_draws, "seed": seed, "bins": CONTROL["bins"],
                         "glmm_top": CONTROL["glmm_top"]}, "benchmarks": {}}

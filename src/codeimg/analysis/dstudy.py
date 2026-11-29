@@ -45,11 +45,13 @@ N_BOOT = 2000
 
 
 def read_jsonl(path):
+    """The rows of a JSON Lines file."""
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f]
 
 
 def read_ids(path):
+    """The whitespace-separated item ids of a manifest."""
     with open(path, encoding="utf-8") as f:
         return f.read().split()
 
@@ -89,6 +91,10 @@ def cells(benchmark, rows, ids):
 
 
 def clusters(benchmark, ids, labels):
+    """Item positions grouped by cluster label, in label order.
+
+    Raises ValueError for an id without a label.
+    """
     groups = defaultdict(list)
     for j, i in enumerate(ids):
         if i not in labels:
@@ -123,6 +129,7 @@ def ratio(a, b):
 
 
 def decide(r):
+    """Runs per item for a SE(2) / SE(3) ratio r: 2 up to the margin, else 3."""
     return 2 if r <= MARGIN else 3
 
 
@@ -151,12 +158,14 @@ def interval(values):
 
 
 def firm(runs, ci_item, ci_cluster):
+    """Whether both intervals of the ratio sit on the same side of the margin as the decision."""
     if runs == 2:
         return ci_item[1] < MARGIN and ci_cluster[1] < MARGIN
     return ci_item[0] > MARGIN and ci_cluster[0] > MARGIN
 
 
 def weak(est, ci):
+    """Whether an interval is wider than the size of its estimate."""
     return ci[1] - ci[0] > abs(est)
 
 
@@ -200,6 +209,7 @@ def study(benchmark, data, groups, seed, n_boot):
 
 
 def rounded(x):
+    """x with every float rounded to 6 decimals, recursively."""
     if isinstance(x, float):
         # + 0.0 turns -0.0 into 0.0
         return round(x, 6) + 0.0
@@ -211,6 +221,7 @@ def rounded(x):
 
 
 def to_json(rows, seed, n_boot):
+    """The D-study rows as JSON text with rounded numbers, without the cluster sizes."""
     rows = [{k: v for k, v in r.items() if k != "cluster_sizes"} for r in rows]
     doc = {"margin": MARGIN, "n_boot": n_boot, "seed": seed, "rows": rows}
     return json.dumps(rounded(doc), indent=2, sort_keys=True) + "\n"
@@ -226,6 +237,8 @@ def fmt_ratio(x):
 
 def fmt_var(v, negative_is_zero=False):
     # + 0.0 so a tiny negative value prints as 0.0000, not -0.0000
+    """A variance component as "est (lo to hi)"; with negative_is_zero, a negative estimate is
+    flagged as taken as 0."""
     est, lo, hi = (f"{round(x, 4) + 0.0:.4f}" for x in (v["est"], *v["ci"]))
     if negative_is_zero and v["est"] < 0:
         return f"{v['est']:.4f} ({lo} to {hi}), taken as 0 in the projection"
@@ -233,6 +246,7 @@ def fmt_var(v, negative_is_zero=False):
 
 
 def to_markdown(rows, seed, n_boot):
+    """The D-study report as markdown text."""
     out = [
         "# Block 1 D-study",
         "",
@@ -313,10 +327,12 @@ def to_markdown(rows, seed, n_boot):
 
 
 def load(benchmark, rows, ids, labels):
+    """(cells, clusters) of one benchmark from its collected rows, manifest ids and labels."""
     return cells(benchmark, rows, ids), clusters(benchmark, ids, labels)
 
 
 def main(argv=None):
+    """Command line entry: run the D-study on the block-1 answers and write dstudy.json and .md."""
     ap = argparse.ArgumentParser(description="D-study on a balanced block: 2 or 3 runs per pair")
     ap.add_argument("--block", default="results/block1")
     ap.add_argument("--manifests", default="manifests/block1")
