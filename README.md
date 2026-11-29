@@ -75,7 +75,7 @@ when the inputs are missing and keeps the committed files: the contamination fla
 (`results/analysis/contamination*`, `results/claude/analysis/contamination*`), the Claude gaps
 (`results/claude/analysis/gaps.json`) and the Claude reply statistics (`replies.json`).
 
-`uv run pytest` runs the tests (no GPU or network). On a fresh clone 282 pass and 19 skip (2026-11-26); the skipped ones
+`uv run pytest` runs the tests (no GPU or network). On a fresh clone 331 pass and 19 skip (2026-11-28); the skipped ones
 need the benchmark files under `scratch/ufm7` (see Data).
 
 ## Reproducing the study from scratch
@@ -132,8 +132,8 @@ Runs on: **laptop** (committed files only), **laptop + R** (the `codeimg-glmm` e
 | `results/full/rescore_keys.json`, `rescore.json` | `full_table.py sample`, then `rescore --grades F` after a cluster regrade | laptop, cluster |
 | `results/glmm/sim_*.csv`, `lme4_notes_*.csv`, `glmm.md` | `scripts/glmm_cells.py`, then `analysis/glmm_check.R` | laptop + R (not timed) |
 | `results/layout/items.csv`, `layout.json`, `findings.md` | `scripts/layout_share.py --requests DIR` | replies (needs the rendered pages) |
-| `results/audit/hand_read.csv`, `never_passed_check.csv`, `never_passed_pool.json` | `scripts/audit_sample.py hand-read`, `never-passed`, then labels by Claude Code | laptop |
-| `results/audit/hand_read_qwen35_27b.csv` | `audit_sample.py hand-read --model cyankiwi/Qwen3.5-27B-AWQ-4bit --input results/full/deveval.collected.jsonl --file hand_read_qwen35_27b.csv --analysed`, then labels by Claude Code | laptop (the labels need the replies) |
+| `results/audit/hand_read.csv`, `never_passed_check.csv`, `never_passed_pool.json` | `scripts/audit_sample.py hand-read`, `never-passed`, then the labels, checked by hand by the author | laptop |
+| `results/audit/hand_read_qwen35_27b.csv` | `audit_sample.py hand-read --model cyankiwi/Qwen3.5-27B-AWQ-4bit --input results/full/deveval.collected.jsonl --file hand_read_qwen35_27b.csv --analysed`, then the labels, checked by hand by the author | laptop (the labels need the replies) |
 | `results/audit/harness_suspects.csv` | `audit_sample.py harness --gold scratch/contamination/deveval_gold.jsonl --data scratch/ufm7/deveval/data.jsonl` | replies (the gold file is built with them) |
 | `results/audit/summary.md` | `audit_sample.py summary` | laptop |
 | `results/last_block/answers.csv` | `scripts/last_block.py answers` | replies |
@@ -143,8 +143,27 @@ Runs on: **laptop** (committed files only), **laptop + R** (the `codeimg-glmm` e
 | `results/block1/findings.md`, `results/full/findings.md`, `results/full/run_log.md` | written by hand | |
 | `paper/numbers.tex`, `paper/tables/tab_*.tex`, `paper/figures/fig_*.pdf`, `paper/out/paper.pdf` | `paper/build.py` (`--overleaf` also fills `paper/out/overleaf/`) | laptop, 2 s with a warm tectonic cache |
 
+Which function writes each table and figure of the paper, and the committed file it reads:
+
+| In the paper | Written by | Reads |
+|---|---|---|
+| Figure 1 (`fig_gap.pdf`) | `build_figures.py`, `fig_gap` | `results/analysis/gaps.json` |
+| Figure 2 (`fig_size_tokens.pdf`) | `build_figures.py`, `fig_size_tokens` | `results/analysis/gaps.json` |
+| Table 1 (`tab_gaps.tex`) | `build_numbers.py`, `tab_models` | `results/analysis/gaps.json`, `glmm.json` |
+| Table A1 (deviations) | written by hand in `paper/sections/appendix.tex` | `docs/decisions.md` |
+| Tables A2 and A3 (`tab_sizes.tex`, `tab_size_diffs.tex`) | `build_numbers.py`, `tab_sizes`, `tab_size_diffs` | `results/analysis/gaps.json` |
+| Table A4 (`tab_item_ci.tex`) | `build_numbers.py`, `tab_item_ci` | `results/analysis/gaps.json`, `results/claude/analysis/gaps.json` |
+| Figure A1 (`fig_item_corr.pdf`) | `build_figures.py`, `fig_item_corr` | `results/analysis/glmm.json` |
+| Table A5 (`tab_secondary.tex`) | `build_numbers.py`, `tab_secondary` | `results/analysis/gaps.json`, `glmm.json`, `results/layout/layout.json` |
+| Table A6 (`tab_claude.tex`) | `build_numbers.py`, `tab_models` | `results/claude/analysis/gaps.json`, `glmm.json` |
+| Figure A2 (`fig_claude.pdf`) | `build_figures.py`, `fig_gap` | `results/claude/analysis/gaps.json` |
+| Table A7 (`tab_contam.tex`) | `build_numbers.py`, `tab_contam` | `results/analysis/contamination.json` |
+| Table A8 (`tab_hand_read.tex`) | `build_numbers.py`, `tab_hand_read` | `results/audit/hand_read.csv`, `hand_read_qwen35_27b.csv` |
+| Table A9 (`tab_repro.tex`) | `build_numbers.py`, `tab_repro` | `configs/experiment.toml`, this README |
+| Every number in the text (`numbers.tex`) | `build_numbers.py`, one `t.add` line per macro, naming its source file | `results/`, `docs/decisions.md`, `configs/experiment.toml`, `manifests/`, this README |
+
 `paper/build.py` runs `paper/build_numbers.py` and `paper/build_figures.py` first, then tectonic
-(`/opt/homebrew/bin/tectonic`); the first tectonic run downloads its TeX files. `paper/out/` is
+(the `tectonic` on `PATH`, or `/opt/homebrew/bin/tectonic`); the first tectonic run downloads its TeX files. `paper/out/` is
 not committed. `studies/pilot/`, `studies/model_panel/`
 and `benchmarks/` have their own READMEs for what each of their scripts writes.
 
@@ -177,7 +196,7 @@ The Claude requests send no temperature and no seed, so both models sample at 1.
 
 | Step | Seed | Where |
 |---|---|---|
-| Block-1 and smoke samples | 20261105 | `configs/experiment.toml:5`, used in `src/codeimg/sample.py:89` |
+| Block-1 and smoke samples | 20261105 | `configs/experiment.toml:5`, used in `src/codeimg/sample.py:95` |
 | Generation, open models | run number r is sent as the vLLM seed | `src/codeimg/generate.py:92` |
 | Generation, Claude | none (the API takes no seed) | `src/codeimg/claude.py` docstring |
 | D-study bootstrap | 20261110 | `src/codeimg/analysis/dstudy.py:43` |
@@ -282,6 +301,8 @@ re-indent fix in `59a9c12`), so the script needs a full clone, not a shallow one
 | `slurm/` | Job templates for generation and grading |
 | `results/` | Outputs small enough to commit (no reply text) |
 | `deliverables/banner/` | The poster and its build script |
+| `paper/` | The final paper: LaTeX sources, the scripts that write its numbers, tables and figures from `results/`, and the build |
+| `tests/` | The test suite, `uv run pytest` |
 | `CLUSTER.md` | How to run jobs on the DCC cluster (Slurm) |
 
 The pipeline stages, each reading the previous one's files:

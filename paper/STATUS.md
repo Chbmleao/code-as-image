@@ -46,3 +46,31 @@ here and upload `numbers.tex`, `tables/` and `figures/` again.
 - `docs/validity_audit.md` carries figures from before the exclusions; the paper uses the current
   JSON values.
 - The appendix follows the references (NeurIPS convention); the body stands without it.
+
+## Guidelines pass (2026-11-28)
+
+Checked against `Final Project Guidelines.pdf` (sections 3.1 and 3.2) and against two surveys of
+published papers, saved in `paper/notes/`.
+
+Added to the body: the two research questions and the four course concepts in the introduction;
+a discussion subsection comparing the gap with prior work and saying what worked, what did not
+and what was learned; a conclusion with the contributions, the implications and three next steps;
+the abstract now ends on the implication.
+
+Moved to the appendix to pay for it: the data licenses, the leave-one-project-out check, the
+last-block sensitivity, the likelihood-ratio line, the C statistic, the 1-run and 3-run
+reliabilities and the MCMC convergence note, the contamination control and flag overlap, the
+Claude Holm family and ceiling, and the first-block name errors and length association. The
+appendix also gained the fixed notice sentence and the recorded GPU hours.
+
+The hand-read labels are now described only as checked by hand by the author, in the paper and in
+the README.
+
+Code: docstrings on the public functions of `src/codeimg/` (13 functions in the graders and
+answer extractors stay bare, because `tests/test_grade.py::test_moved_code_is_unchanged` compares
+them with the originals in `benchmarks/`), `paper/build.py` finds tectonic on `PATH`, and the
+README maps each table and figure to its function and source file.
+
+Not done: no example of a rendered page in the paper (the images are not distributed); the survey
+notes were read through a fetch tool and their numbers were not checked against the PDFs, so none
+of them was added to the paper; no fresh review round after these edits.

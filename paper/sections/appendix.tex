@@ -63,6 +63,7 @@
 \clearpage
 \section{Correlação da dificuldade entre condições}
 \label{app:item-corr}
+A estatística C, correlação média entre tamanhos menos a média entre texto e tamanho, fica acima da faixa nos dois benchmarks: \cPearsonUjb{} contra \ci{\cPearsonRefLoUjb}{\cPearsonRefHiUjb} no CoderUJB (percentil \cPearsonPercentileUjb) e \cPearsonDev{} contra \ci{\cPearsonRefLoDev}{\cPearsonRefHiDev} no DevEval (percentil \cPearsonPercentileDev).
 \begin{figure}[!ht]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_item_corr}
@@ -72,6 +73,9 @@
 
 \section{Análises secundárias}
 \label{app:secondary}
+Tirar um a um os quatro maiores projetos do CoderUJB (Chart, Closure, Lang e Math) mantém todos os intervalos abaixo de zero, com gaps de \lopoMinUjb{} a \lopoMaxUjb~pp. Numa análise feita depois de ver os gaps, corrigir pelo último bloco de código as respostas do DevEval com mais de um bloco com a função leva o gap do Qwen3.5 9B de \lastBlockFirstQwenNine{} a \lastBlockLastQwenNine~pp e muda o dos outros seis modelos, incluídos os dois Claude, em no máximo \lastBlockOtherMaxChange~pp; a análise principal mantém o primeiro bloco. Essa sensibilidade não foi feita no CoderUJB. O teste da razão de verossimilhanças contra a ausência do termo item:condição dá \lrtStatUjb{} (p~=~\lrtPUjb) e \lrtStatDev{} (p~=~\lrtPDev).
+
+A confiabilidade da nota de um item com 1 execução vai de \relOneMinUjb{} a \relOneMaxUjb{} no CoderUJB e de \relOneMinDev{} a \relOneMaxDev{} no DevEval, nas quatro condições. Com 3 execuções, nos itens do primeiro bloco, vai de \relThreeMinUjb{} a \relThreeMaxUjb{} e de \relThreeMinDev{} a \relThreeMaxDev. Dos \relFits ajustes, \relFitsPassed passam o critério de convergência; nos demais, só a variância entre modelos não converge, e por isso o texto usa o G que trata os cinco modelos como conjunto fixo e as confiabilidades de execução, que não dependem dela.
 \begin{table}[!ht]
   \centering
   \caption{Análises secundárias dos modelos abertos, uma por linha. A coluna Origem separa o que estava no plano congelado do que foi acrescentado depois. Uma faixa vai do menor ao maior valor entre modelos e tamanhos. Célula vazia: a análise não foi feita nesse benchmark.}
@@ -82,6 +86,7 @@
 \clearpage
 \section{Claude, exploratório}
 \label{app:claude}
+Os gaps do Claude formam uma família de Holm própria, de 4 testes, e a diferença entre o Claude e os modelos abertos é um contraste do GLMM, com intervalo de Wald e sem teste. No CoderUJB o texto já passa em \textRateSonnetUjb{}\% nos dois (ambas as execuções passam em \ceilingTextSonnetUjb{}\% e \ceilingTextOpusUjb{}\% dos itens), o que deixa pouco espaço para o gap.
 \begin{table}[!ht]
   \centering
   \caption{Extensão exploratória com os dois modelos Claude, nas mesmas colunas da Tabela~\ref{tab:gaps}. As condições diferem das dos modelos abertos: temperatura \claudeTemperature{}, duas execuções por item e família de Holm própria.}
@@ -95,9 +100,14 @@
   \label{fig:claude}
 \end{figure}
 
+\section{Primeiro bloco da coleta}
+\label{app:block1}
+O primeiro bloco da coleta também é exploratório: \blockOneItemsDev{} itens do DevEval e \blockOneItemsUjb{} do CoderUJB, com taxas brutas e sem intervalo. Os erros a mais em imagem são de nome: os erros de nome vão de \nameDevText{}\% para \nameDevImage{}\% das respostas no DevEval e de \nameUjbText{}\% para \nameUjbImage{}\% no CoderUJB, um aumento de \nameErrorGrowthPoints{} pontos nos dois. A classificação rodou no cluster e não pode ser refeita com os arquivos do repositório. Nesse bloco, no DevEval a 14 px, itens de 1 a 2 páginas perdem \lengthGapShort{} pontos e itens de 3 ou mais perdem \lengthGapLong, uma associação com o comprimento.
+
 \clearpage
 \section{Contaminação e leitura manual}
 \label{app:contamination}
+Em \controlHighModelsUjb{} dos 5 modelos no CoderUJB e \controlHighModelsDev{} no DevEval, a mudança observada passa do limite superior de 95\% das remoções ao acaso do mesmo número de itens sem cópia; nos outros, não. Onde falta item sem marca para o pareamento, o controle remove menos itens e sua faixa fica mais perto de 0. A marca de cópia e a marca do GLMM para item:modelo coincidem em poucos itens, de \flagBothMinUjb{} a \flagBothMaxUjb{} por modelo no CoderUJB e de \flagBothMinDev{} a \flagBothMaxDev{} no DevEval.
 \begin{table}[!ht]
   \centering
   \caption{Itens marcados por cópia da referência e gap médio dos tamanhos, com todos os itens e sem os marcados (IC 95\% agrupado). Controle é a fração das remoções aleatórias pareadas, com o mesmo número de itens, cuja mudança no gap foi menor ou igual à observada.}
@@ -111,8 +121,10 @@
   \input{tables/tab_hand_read}
 \end{table}
 
-\section{Versões e parâmetros}
+\section{Versões, parâmetros e licenças}
 \label{app:repro}
+No CoderUJB, o código tem licença Apache-2.0, o conjunto de dados não declara licença e o Defects4J é MIT. O repositório dos itens do DevEval não declara licença, o corpus de código-fonte é CC BY 4.0, e cada repositório mantém a sua.
+A frase fixa das condições de imagem é \emph{The code context for this task is in the images. In the images, [marca] marks a line break}, em que [marca] é o símbolo de quebra de linha desenhado nas páginas. A geração dos cinco modelos abertos usou \gpuHoursBlock{} horas de GPU no primeiro bloco e \gpuHoursRest{} no restante, com uma RTX 5090 de 32 GB por modelo; a correção roda em nós de CPU de 32 núcleos, e a análise, em um laptop.
 \begin{table}[!ht]
   \centering
   \caption{Repositórios e revisões dos modelos e dos dados, e parâmetros de amostragem dos modelos abertos, lidos do arquivo de configuração e do README do repositório.}

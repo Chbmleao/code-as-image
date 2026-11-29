@@ -769,6 +769,8 @@ def macros(src: Sources) -> list[Macro]:
 
 def appendix_macros(t: Table) -> None:
     t.add("temperature", Md(CONFIG, "", r"(?m)^temperature = (\d\.\d)$"), "dec1")
+    t.add("gpuHoursBlock", Md("README.md", "", r"block 1: (\d+\.\d) GPU hours"), "dec1")
+    t.add("gpuHoursRest", Md("README.md", "", r"rest: (\d+\.\d\d) GPU hours"), "dec2")
     diffs = [gaps(OPEN_GAPS, bench, "size_diffs") for bench, _ in BENCHES]
     t.add(
         "sizeUpMaxBh",

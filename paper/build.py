@@ -20,7 +20,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
-TECTONIC = "/opt/homebrew/bin/tectonic"
+TECTONIC = shutil.which("tectonic") or "/opt/homebrew/bin/tectonic"
 MAX_BODY_PAGES = 8
 
 # written as escapes so that this file passes its own check
