@@ -63,7 +63,7 @@
 \clearpage
 \section{Correlação da dificuldade entre condições}
 \label{app:item-corr}
-A estatística C, correlação média entre tamanhos menos a média entre texto e tamanho, fica acima da faixa nos dois benchmarks: \cPearsonUjb{} contra \ci{\cPearsonRefLoUjb}{\cPearsonRefHiUjb} no CoderUJB (percentil \cPearsonPercentileUjb) e \cPearsonDev{} contra \ci{\cPearsonRefLoDev}{\cPearsonRefHiDev} no DevEval (percentil \cPearsonPercentileDev).
+A exceção à faixa esperada sob uma habilidade única é o CoderUJB a 14 px (\corrFourteenUjb, faixa \ci{\corrFourteenUjbRefLo}{\corrFourteenUjbRefHi}); a faixa vem de um bootstrap paramétrico sem variância item:condição. A ligação probit e a inclinação comum, menor que 1 em todos os tamanhos, estão na Tabela~\ref{tab:secondary}. Na correção de BH ficam \bhFlaggedUjb{} de \nItemFlagsUjb{} modos item:condição no CoderUJB (\rawFlaggedUjb{} com intervalo bruto fora de zero) e \bhFlaggedDev{} de \nItemFlagsDev{} no DevEval (\rawFlaggedDev). A estatística C, correlação média entre tamanhos menos a média entre texto e tamanho, fica acima da faixa nos dois benchmarks: \cPearsonUjb{} contra \ci{\cPearsonRefLoUjb}{\cPearsonRefHiUjb} no CoderUJB (percentil \cPearsonPercentileUjb) e \cPearsonDev{} contra \ci{\cPearsonRefLoDev}{\cPearsonRefHiDev} no DevEval (percentil \cPearsonPercentileDev).
 \begin{figure}[!ht]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_item_corr}
@@ -71,8 +71,10 @@ A estatística C, correlação média entre tamanhos menos a média entre texto 
   \label{fig:item-corr}
 \end{figure}
 
-\section{Análises secundárias}
+\section{Detalhes da análise e análises secundárias}
 \label{app:secondary}
+No DevEval, vale o primeiro bloco de código cercado que define a função; no CoderUJB, a resposta é cortada na assinatura até a chave que fecha o método, e sem assinatura ela reprova. Respostas truncadas são corrigidas como estão. No CoderUJB os testes-alvo são os testes de gatilho. O intervalo de cada gap é um intervalo $t$ com erro-padrão agrupado CR1 e $G-1$ graus de liberdade. O intervalo da média dos modelos vem de uma reamostragem conjunta de projetos ou repositórios, com \bootReps{} réplicas e percentis de 95\%, e as execuções ficam dentro das células. No GLMM, o teste de Wald entre modelos tem 4 graus de liberdade, o intervalo do desvio-padrão item:condição é de perfil e a comparação fora da amostra usa \heldoutFoldsDev dobras. A confiabilidade e o coeficiente G vêm de um modelo gaussiano sobre a aprovação 0/1 de cada execução, com componentes de variância estimados por MCMC.
+
 Tirar um a um os quatro maiores projetos do CoderUJB (Chart, Closure, Lang e Math) mantém todos os intervalos abaixo de zero, com gaps de \lopoMinUjb{} a \lopoMaxUjb~pp. Numa análise feita depois de ver os gaps, corrigir pelo último bloco de código as respostas do DevEval com mais de um bloco com a função leva o gap do Qwen3.5 9B de \lastBlockFirstQwenNine{} a \lastBlockLastQwenNine~pp e muda o dos outros seis modelos, incluídos os dois Claude, em no máximo \lastBlockOtherMaxChange~pp; a análise principal mantém o primeiro bloco. Essa sensibilidade não foi feita no CoderUJB. O teste da razão de verossimilhanças contra a ausência do termo item:condição dá \lrtStatUjb{} (p~=~\lrtPUjb) e \lrtStatDev{} (p~=~\lrtPDev).
 
 A confiabilidade da nota de um item com 1 execução vai de \relOneMinUjb{} a \relOneMaxUjb{} no CoderUJB e de \relOneMinDev{} a \relOneMaxDev{} no DevEval, nas quatro condições. Com 3 execuções, nos itens do primeiro bloco, vai de \relThreeMinUjb{} a \relThreeMaxUjb{} e de \relThreeMinDev{} a \relThreeMaxDev. Dos \relFits ajustes, \relFitsPassed passam o critério de convergência; nos demais, só a variância entre modelos não converge, e por isso o texto usa o G que trata os cinco modelos como conjunto fixo e as confiabilidades de execução, que não dependem dela.
