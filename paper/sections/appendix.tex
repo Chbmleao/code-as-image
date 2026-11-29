@@ -124,7 +124,7 @@ Em \controlHighModelsUjb{} dos 5 modelos no CoderUJB e \controlHighModelsDev{} n
 \section{Versões, parâmetros e licenças}
 \label{app:repro}
 No CoderUJB, o código tem licença Apache-2.0, o conjunto de dados não declara licença e o Defects4J é MIT. O repositório dos itens do DevEval não declara licença, o corpus de código-fonte é CC BY 4.0, e cada repositório mantém a sua.
-A frase fixa das condições de imagem é \emph{The code context for this task is in the images. In the images, [marca] marks a line break}, em que [marca] é o símbolo de quebra de linha desenhado nas páginas. A geração dos cinco modelos abertos usou \gpuHoursBlock{} horas de GPU no primeiro bloco e \gpuHoursRest{} no restante, com uma RTX 5090 de 32 GB por modelo; a correção roda em nós de CPU de 32 núcleos, e a análise, em um laptop.
+A frase fixa das condições de imagem é \emph{The code context for this task is in the images. In the images, [marca] marks a line break}, em que [marca] é o símbolo de quebra de linha desenhado nas páginas. Os modelos abertos rodam em vLLM 0.32.0, a correção do CoderUJB usa o Defects4J 2.0.1 e o GLMM usa o glmmTMB \glmmTmbVersion{} com R \rVersion. A geração dos cinco modelos abertos usou \gpuHoursBlock{} horas de GPU no primeiro bloco e \gpuHoursRest{} no restante, com uma RTX 5090 de 32 GB por modelo; a correção roda em nós de CPU de 32 núcleos, e a análise, em um laptop.
 \begin{table}[!ht]
   \centering
   \caption{Repositórios e revisões dos modelos e dos dados, e parâmetros de amostragem dos modelos abertos, lidos do arquivo de configuração e do README do repositório.}
