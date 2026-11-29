@@ -6,10 +6,11 @@
 \clearpage
 \section{Desvios do pré-registro}
 \label{app:deviations}
+Cinco desvios do pré-registro mudam uma afirmação; as datas e os motivos de todos estão na Tabela~\ref{tab:deviations}. Cada célula tem 2 ou 3 execuções, e não 3 em todas. O teste de que a penalidade é igual entre modelos passou a ser de Wald, no lugar do LRT. Os \excludedDev itens do DevEval e o \excludedUjb{} item do CoderUJB cuja solução de referência não passa no nosso corretor saíram de todas as análises, sem nova correção das respostas; o critério foi fixado antes de ver qualquer número refeito. O DevEval passou de \nItemsDevOriginal para \nItemsDev itens, os gaps dos modelos abertos cresceram de \gapGrowthLo{}\% a \gapGrowthHi{}\% do seu tamanho e os intervalos seguem abaixo de zero nos dois benchmarks. A leitura manual de falsas falhas, planejada com 30 respostas erradas por condição de um modelo aberto, foi feita no DevEval com 10 por condição em dois modelos, o Claude Sonnet 5.5 (\handReadAnswers respostas, das quais \handReadKept ficam no conjunto analisado) e o Qwen3.5 27B (\handReadOpenAnswers respostas); falsa falha é a resposta que o corretor reprova e a leitura rotula como correta. Os rótulos foram conferidos manualmente pelo autor. O teste de transcrição incompleta, com a comparação entre erro de leitura e de programação, foi encerrado sem concluir.
 % fonte: docs/decisions.md, uma linha por entrada de desvio. Só datas e palavras.
 \begin{table}[!ht]
   \centering
-  \caption{Desvios do plano de análise congelado, com a data em que cada um foi registrado. Os que mudam uma afirmação do artigo estão na Seção~\ref{sec:desvios}.}
+  \caption{Desvios do plano de análise congelado, com a data em que cada um foi registrado.}
   \label{tab:deviations}
   \small
   \begin{tabular}{lp{0.82\linewidth}}
