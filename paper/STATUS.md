@@ -74,3 +74,21 @@ README maps each table and figure to its function and source file.
 Not done: no example of a rendered page in the paper (the images are not distributed); the survey
 notes were read through a fetch tool and their numbers were not checked against the PDFs, so none
 of them was added to the paper; no fresh review round after these edits.
+
+## Readability pass (2026-11-28 to 2026-11-30)
+
+The body now explains each statistic in one plain sentence and keeps test statistics, degrees of
+freedom, the mixed-model specification, the Wald test, the Pearson check, the Spearman-Brown
+reliabilities, the likelihood-ratio test and the Claude logit difference in the appendix. The
+deviations subsection moved to Appendix A and the paper lists two contributions. No number changed.
+
+Three read-only reviews ran on 2026-11-30 (Portuguese, sentence clarity, reading rhythm against
+NeurIPS evaluation papers) and their fixes are applied. Left as is on purpose: the three short
+discussion subsections that answer course exercises, and the worked / did not work / learned
+paragraph that the course guidelines ask for.
+
+`paper/notes/conceitos_basicos.md` is a study guide in Portuguese for the statistics in the paper.
+Some sentences it quotes from the body now sit in the appendix.
+
+Not done: the PDF was not reread end to end after the last edits; only the build, the references,
+the page limit and the tests were checked.
