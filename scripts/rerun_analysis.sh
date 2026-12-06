@@ -35,6 +35,7 @@ skip() { echo "== skipped: $1"; }
 # the run counts per model come from dstudy.json, which the analysis steps read
 t uv run python scripts/dstudy.py
 t an gaps
+t an relative-loss
 t an prep --scratch scratch/analysis
 if [ $with_r = 1 ]; then t rs analysis/glmm_main.R --in scratch/analysis --out results/analysis
 else skip "glmm_main.R, 5 models (--no-r)"; fi

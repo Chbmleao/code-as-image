@@ -74,6 +74,23 @@ def test_pooled_interval_is_the_mean_gap_per_draw():
                                       rel.quantile(per_draw, 0.975))
 
 
+def test_relative_loss_takes_both_means_on_the_same_draw():
+    d, text = [-0.5, -1.0, 0.0, -0.25], [0.5, 1.0, 0.5, 1.0]
+    groups = [[0, 1], [2], [3]]
+    got = st.relative_loss(d, text, groups, "toy-seed", 200)
+    shares = sorted(-sum(d[j] for j in idx) / sum(text[j] for j in idx)
+                    for idx in rs.cluster_draws(groups, 200, "toy-seed"))
+    assert got["est"] == pytest.approx(1.75 / 3)
+    assert (got["lo"], got["hi"]) == (rel.quantile(shares, 0.025), rel.quantile(shares, 0.975))
+    # the ratio of the means, not the mean of the item ratios
+    assert got["est"] != pytest.approx(sum(-a / b for a, b in zip(d, text)) / 4)
+
+
+def test_relative_loss_fails_on_a_draw_without_a_text_pass():
+    with pytest.raises(ValueError):
+        st.relative_loss([0.0, -1.0], [0.0, 1.0], [[0], [1]], "toy-seed", 50)
+
+
 def test_length_buckets_are_half_open():
     buckets = [[2000, 4000], [4000, 8000], [8000, 12000]]
     assert st.bucket_of(2000, buckets) == 0

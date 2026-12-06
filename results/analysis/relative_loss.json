@@ -1,0 +1,102 @@
+{
+ "settings": {
+  "models": [
+   "Qwen3.5 27B",
+   "Gemma 4 12B",
+   "Mistral Small 3.2 24B",
+   "Qwen3.5 9B",
+   "Qwen2.5-VL 7B"
+  ],
+  "seed": 20261114,
+  "n_boot": 2000,
+  "level": 0.95,
+  "estimand": "-(image - text) / text, image the mean over sizes",
+  "interval": "95% equal-tailed, type-1 percentiles of joint cluster draws"
+ },
+ "benchmarks": {
+  "coderujb": [
+   {
+    "model": "Qwen3.5 27B",
+    "repo": "cyankiwi/Qwen3.5-27B-AWQ-4bit",
+    "est": 0.58579,
+    "lo": 0.532248,
+    "hi": 0.644776,
+    "n_boot": 2000
+   },
+   {
+    "model": "Gemma 4 12B",
+    "repo": "google/gemma-4-12B-it",
+    "est": 0.814509,
+    "lo": 0.68662,
+    "hi": 0.906268,
+    "n_boot": 2000
+   },
+   {
+    "model": "Mistral Small 3.2 24B",
+    "repo": "jeffcookio/Mistral-Small-3.2-24B-Instruct-2506-awq-sym",
+    "est": 0.716573,
+    "lo": 0.572727,
+    "hi": 0.821513,
+    "n_boot": 2000
+   },
+   {
+    "model": "Qwen3.5 9B",
+    "repo": "Qwen/Qwen3.5-9B",
+    "est": 0.698225,
+    "lo": 0.622428,
+    "hi": 0.77866,
+    "n_boot": 2000
+   },
+   {
+    "model": "Qwen2.5-VL 7B",
+    "repo": "Qwen/Qwen2.5-VL-7B-Instruct",
+    "est": 0.576427,
+    "lo": 0.367265,
+    "hi": 0.730159,
+    "n_boot": 2000
+   }
+  ],
+  "deveval": [
+   {
+    "model": "Qwen3.5 27B",
+    "repo": "cyankiwi/Qwen3.5-27B-AWQ-4bit",
+    "est": 0.520242,
+    "lo": 0.466402,
+    "hi": 0.577956,
+    "n_boot": 2000
+   },
+   {
+    "model": "Gemma 4 12B",
+    "repo": "google/gemma-4-12B-it",
+    "est": 0.655837,
+    "lo": 0.597137,
+    "hi": 0.706149,
+    "n_boot": 2000
+   },
+   {
+    "model": "Mistral Small 3.2 24B",
+    "repo": "jeffcookio/Mistral-Small-3.2-24B-Instruct-2506-awq-sym",
+    "est": 0.642675,
+    "lo": 0.586285,
+    "hi": 0.698059,
+    "n_boot": 2000
+   },
+   {
+    "model": "Qwen3.5 9B",
+    "repo": "Qwen/Qwen3.5-9B",
+    "est": 0.568175,
+    "lo": 0.513106,
+    "hi": 0.622864,
+    "n_boot": 2000
+   },
+   {
+    "model": "Qwen2.5-VL 7B",
+    "repo": "Qwen/Qwen2.5-VL-7B-Instruct",
+    "est": 0.541559,
+    "lo": 0.47216,
+    "hi": 0.599957,
+    "n_boot": 2000
+   }
+  ]
+ }
+}

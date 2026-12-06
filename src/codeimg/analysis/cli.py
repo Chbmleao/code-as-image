@@ -9,6 +9,9 @@
                  --models claude: the Claude models' own gaps (methodology addendum) with their
                  own Holm and BH families and the gaps without contamination-flagged items;
                  writes <out>/gaps.json only.
+  relative-loss  the share of the text pass rate each main model loses with the image, minus the
+                 gap over the text rate, with a joint cluster resample interval on the draws of
+                 the pooled gap. Writes <out>/relative_loss.json.
   replies        Claude only: refusals, stop reasons, over_budget, thinking share, non-thinking
                  output tokens and cache tokens per model and condition, from the Claude run
                  directory. Writes <out>/replies.json.
@@ -25,6 +28,7 @@
 
 usage: uv run python scripts/analysis.py gaps [--models main|claude] [--answers DIR] [--full DIR]
                                          [--claude-full DIR] [--out DIR]
+       uv run python scripts/analysis.py relative-loss [--full DIR] [--out DIR]
        uv run python scripts/analysis.py replies --run-dir DIR [--claude-full DIR] [--out DIR]
        uv run python scripts/analysis.py prep [--models main|all] [--full DIR] [--claude-full DIR]
                                          [--scratch DIR]
@@ -75,6 +79,13 @@ def gaps(args):
     gc.write_csv(path, inp.NEVER_FIELDS, never)
     print(path)
     figs.figures(inp.rounded(rep), os.path.join(args.out, "figures"))
+
+
+def relative_loss(args):
+    """Write relative_loss.json for the main models."""
+    cfg = config.load()
+    inp.write_json(os.path.join(args.out, "relative_loss.json"),
+                   gp.relative_loss_report(cfg, inp.read_inputs(cfg, args.full)))
 
 
 def prep(args):
@@ -144,7 +155,7 @@ def report(args):
 
 
 COMMANDS = {"gaps": gaps, "prep": prep, "contamination": contamination, "ranks": ranks,
-            "report": report, "replies": replies}
+            "report": report, "replies": replies, "relative-loss": relative_loss}
 
 
 def main(argv=None):
@@ -156,6 +167,9 @@ def main(argv=None):
     p.add_argument("--full", default=inp.FULL)
     p.add_argument("--claude-full", default=inp.CLAUDE_FULL)
     p.add_argument("--answers", help="with --models claude: the text answers of every model")
+    p.add_argument("--out")
+    p = sub.add_parser("relative-loss")
+    p.add_argument("--full", default=inp.FULL)
     p.add_argument("--out")
     p = sub.add_parser("replies")
     p.add_argument("--run-dir", required=True, help="the Claude run directory (gen/ and claude/)")

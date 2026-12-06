@@ -132,6 +132,19 @@ def pooled(d_by_model, groups, seed, n_boot):
     return {"est": est, "lo": s["lo"], "hi": s["hi"], "n_boot": n_boot}
 
 
+def relative_loss(d, text, groups, seed, n_boot):
+    """Share of the text pass rate lost with the image, -mean(d) / mean(text), with the resample
+    interval: each draw takes both means over the same items."""
+    def share(idx):
+        base = mean([text[j] for j in idx])
+        if base == 0:
+            raise ValueError("a draw has a text pass rate of 0, so the share has no value")
+        return -mean([d[j] for j in idx]) / base
+
+    s = rel.summarize([share(idx) for idx in rs.cluster_draws(groups, n_boot, seed)])
+    return {"est": share(range(len(d))), "lo": s["lo"], "hi": s["hi"], "n_boot": n_boot}
+
+
 def bucket_of(n, buckets):
     """Index of the bucket [lo, hi) that holds n; raises ValueError if there is none."""
     for k, (lo, hi) in enumerate(buckets):

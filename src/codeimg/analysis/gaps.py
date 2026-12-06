@@ -133,6 +133,25 @@ def gaps_report(cfg, inputs, seed=rs.SEED, n_boot=rs.N_BOOT):
     return rep
 
 
+def relative_loss_report(cfg, inputs, seed=rs.SEED, n_boot=rs.N_BOOT):
+    """Per benchmark and model, the share of the text pass rate lost with the image, on the draws
+    of the pooled gap."""
+    rep = {"settings": {"models": [inp.name(m) for m in inp.model_set(cfg)], "seed": seed,
+                        "n_boot": n_boot, "level": st.LEVEL,
+                        "estimand": "-(image - text) / text, image the mean over sizes",
+                        "interval": "95% equal-tailed, type-1 percentiles of joint cluster draws"},
+           "benchmarks": {}}
+    for b, (data, _) in inputs.items():
+        y, sizes = st.scores(data), data["conditions"][1:]
+        groups = ds.clusters(b, data["items"], dict(zip(data["items"], data["projects"])))
+        rep["benchmarks"][b] = [
+            {"model": inp.name(m), "repo": m,
+             **st.relative_loss(st.differences(y[m], sizes, "text"), y[m]["text"], groups,
+                                f"{seed}-{b}", n_boot)}
+            for m in data["models"]]
+    return rep
+
+
 CLAUDE_DROPPED = ("pooled", "ranks", "length", "all_none", "never_passed", "output_tokens")
 CLAUDE_BH = "the per-size gaps, the size differences and the gaps without flagged items"
 
