@@ -92,3 +92,44 @@ Some sentences it quotes from the body now sit in the appendix.
 
 Not done: the PDF was not reread end to end after the last edits; only the build, the references,
 the page limit and the tests were checked.
+
+## Banner alignment (2026-12-03)
+
+The body now follows the three results of the banner: every open model loses (4.1), the token
+saving comes with a large loss (4.2, with the new relative loss, gap over text rate, as
+`relLoss*` macros) and the image changes which items are hard (4.3, with the item correlation
+figure moved from the appendix to the body). The mixed-model equation is back in the methods, and
+the abstract, the contributions and the conclusion list the three results.
+
+Paid for with: the last-block pointer in 4.1, the variance-ratio sentence (kept in the secondary
+table), the Claude copy-flag paragraph (now in Appendix E), the gap sentence at the end of the
+first introduction paragraph, and Figures 2 and 3 at 62% width.
+
+Five read-only reviews ran on 2026-12-06 (claims against sources, statistics, writing, layout and
+guidelines, code and banner). Every recomputed number matched. Applied: Holm described as a
+correction of p-values, not of intervals; the CoderUJB out-of-sample comparison called
+inconclusive in every section; the relative loss stated as a fraction, a point estimate with no
+interval; the text-run correlation given as a reference, not a ceiling; floor and unequal
+discrimination named as other causes of a low item correlation; the penalty defined on the mean
+of the three sizes; a predicate for the relative loss sentences; Figures 2 and 3 drawn at 72% of
+the text width so their type is not scaled down.
+
+Left open: the introduction still has two questions (P1, P2) for three results; the title of
+result 3 is stronger than the CoderUJB evidence; the relative loss has no interval (that needs a
+new analysis); the conclusion does not mention Claude.
+
+`uv run python paper/build.py --final`: body ends on page 8, 16 pages, 0 todos, 0 undefined
+references. `uv run pytest tests/test_paper.py`: 39 passed. The full test suite was not rerun.
+
+## Relative loss interval and appendix removal (2026-12-06)
+
+- Result 3 is now titled "a penalidade da imagem varia entre itens", in the heading, abstract,
+  introduction and conclusion.
+- `scripts/analysis.py relative-loss` writes `results/analysis/relative_loss.json`: the relative
+  loss of each open model with a 95% percentile interval over the 2000 joint cluster draws of the
+  pooled gap. 7 of the 10 lower bounds are above 0.5; the three below are Qwen2.5-VL 7B in both
+  benchmarks and Qwen3.5 27B in DevEval. Gemma's interval overlaps Mistral's in both.
+- The appendix is out of `main.tex` and every pointer to it is gone from the body. The PDF has 10
+  pages, with the body ending on page 8. `sections/appendix.tex`, the appendix tables and their
+  generators are still in the tree, unused by the PDF.
+- Not done: the conclusion still does not mention Claude, and the introduction keeps P1 and P2.

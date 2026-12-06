@@ -135,12 +135,16 @@ def fig_gap(gaps: dict, names=None, mean=True, xlim=(-46, 4), step=10, height=2.
     return fig
 
 
+# Figures set at this share of the text width are drawn at that size, so their type is not scaled.
+NARROW = 0.72
+
+
 def fig_size_tokens(gaps: dict):
     """Per-size gap against per-size token ratio, one line per model, one panel per benchmark."""
     names = list(gaps["settings"]["models"])
     markers = dict(zip(names, ("o", "s", "D", "^", "v")))
     colors = dict(zip(names, MODEL_COLORS))
-    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.5), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(NARROW * WIDTH, 1.7), sharey=True)
     for ax, b in zip(axes, BENCHES):
         B = gaps["benchmarks"][b]
         for n in names:
@@ -186,7 +190,7 @@ def fig_item_corr(glmm: dict):
     """Item-logit correlation of text with each image size, against the one-ability reference."""
     xlim = (0.5, 0.9)
     off = {"coderujb": -0.17, "deveval": 0.17}
-    fig, ax = plt.subplots(figsize=(WIDTH, 1.6))
+    fig, ax = plt.subplots(figsize=(NARROW * WIDTH, 1.1))
     for y, px in enumerate(SIZES_PX):
         for b in BENCHES:
             c = glmm["benchmarks"][b]["correlation"]["pearson"][f"text~image{px}"]
@@ -209,14 +213,14 @@ def fig_item_corr(glmm: dict):
     ax.set_axisbelow(True)
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
-    ax.set_xlabel("Correlação de Pearson da dificuldade dos itens (logit) entre texto e imagem")
+    ax.set_xlabel("Correlação da dificuldade dos itens (logit) entre texto e imagem")
     handles = [
         plt.Line2D([], [], color=COLOR[b], marker="o", lw=0, ms=4.6, mec="white", mew=0.6)
         for b in BENCHES
     ] + [plt.Line2D([], [], color="#c3cad4", lw=4.6, solid_capstyle="butt")]
     ax.legend(
         handles,
-        [BENCH_LABEL[b] for b in BENCHES] + ["faixa esperada se a penalidade fosse igual em todo item"],
+        [BENCH_LABEL[b] for b in BENCHES] + ["faixa com penalidade igual em todo item"],
         frameon=False,
         ncol=3,
         loc="lower center",

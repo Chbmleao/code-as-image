@@ -52,6 +52,7 @@ short forms: the script runs `uv run python scripts/<name>` and, for R,
 |---|---|---|
 | D-study | `dstudy.py` | 3 s |
 | Gaps, figures `main_gap.pdf` and `size_curve.pdf` | `analysis.py gaps` | 8 s |
+| Relative loss with its interval | `analysis.py relative-loss` | 1 s |
 | GLMM input, 5 models | `analysis.py prep --scratch scratch/analysis` | 2 s |
 | GLMM, 5 models | `analysis/glmm_main.R --in scratch/analysis --out results/analysis` | 276 s |
 | Findings | `analysis.py report` | 1 s |
@@ -112,6 +113,7 @@ Runs on: **laptop** (committed files only), **laptop + R** (the `codeimg-glmm` e
 | Output | Made by | Runs on |
 |---|---|---|
 | `results/analysis/gaps.json`, `never_passed.csv`, `figures/main_gap.pdf`, `figures/size_curve.pdf` | `scripts/analysis.py gaps` | laptop |
+| `results/analysis/relative_loss.json` | `scripts/analysis.py relative-loss` | laptop |
 | `results/analysis/glmm.json`, `glmm_item_flags.csv`, `glmm_item_model.csv`, `glmm_contrast_cov.csv` | `analysis.py prep`, then `analysis/glmm_main.R` | laptop + R |
 | `results/analysis/contamination.json`, `contamination_flags.csv` | `analysis.py contamination --answers scratch/contamination` | replies |
 | `results/analysis/findings.md` | `analysis.py report` | laptop |
@@ -150,17 +152,13 @@ Which function writes each table and figure of the paper, and the committed file
 | Figure 1 (`fig_gap.pdf`) | `build_figures.py`, `fig_gap` | `results/analysis/gaps.json` |
 | Figure 2 (`fig_size_tokens.pdf`) | `build_figures.py`, `fig_size_tokens` | `results/analysis/gaps.json` |
 | Table 1 (`tab_gaps.tex`) | `build_numbers.py`, `tab_models` | `results/analysis/gaps.json`, `glmm.json` |
-| Table A1 (deviations) | written by hand in `paper/sections/appendix.tex` | `docs/decisions.md` |
-| Tables A2 and A3 (`tab_sizes.tex`, `tab_size_diffs.tex`) | `build_numbers.py`, `tab_sizes`, `tab_size_diffs` | `results/analysis/gaps.json` |
-| Table A4 (`tab_item_ci.tex`) | `build_numbers.py`, `tab_item_ci` | `results/analysis/gaps.json`, `results/claude/analysis/gaps.json` |
-| Figure A1 (`fig_item_corr.pdf`) | `build_figures.py`, `fig_item_corr` | `results/analysis/glmm.json` |
-| Table A5 (`tab_secondary.tex`) | `build_numbers.py`, `tab_secondary` | `results/analysis/gaps.json`, `glmm.json`, `results/layout/layout.json` |
-| Table A6 (`tab_claude.tex`) | `build_numbers.py`, `tab_models` | `results/claude/analysis/gaps.json`, `glmm.json` |
-| Figure A2 (`fig_claude.pdf`) | `build_figures.py`, `fig_gap` | `results/claude/analysis/gaps.json` |
-| Table A7 (`tab_contam.tex`) | `build_numbers.py`, `tab_contam` | `results/analysis/contamination.json` |
-| Table A8 (`tab_hand_read.tex`) | `build_numbers.py`, `tab_hand_read` | `results/audit/hand_read.csv`, `hand_read_qwen35_27b.csv` |
-| Table A9 (`tab_repro.tex`) | `build_numbers.py`, `tab_repro` | `configs/experiment.toml`, this README |
+| Figure 3 (`fig_item_corr.pdf`) | `build_figures.py`, `fig_item_corr` | `results/analysis/glmm.json` |
 | Every number in the text (`numbers.tex`) | `build_numbers.py`, one `t.add` line per macro, naming its source file | `results/`, `docs/decisions.md`, `configs/experiment.toml`, `manifests/`, this README |
+
+The build also writes the tables `tab_sizes`, `tab_size_diffs`, `tab_item_ci`, `tab_rel_loss`,
+`tab_secondary`, `tab_claude`, `tab_contam`, `tab_hand_read` and `tab_repro` and the figure
+`fig_claude.pdf`. They belonged to the appendix, which is not in the PDF; `paper/sections/appendix.tex`
+is kept but not built.
 
 `paper/build.py` runs `paper/build_numbers.py` and `paper/build_figures.py` first, then tectonic
 (the `tectonic` on `PATH`, or `/opt/homebrew/bin/tectonic`); the first tectonic run downloads its TeX files. `paper/out/` is

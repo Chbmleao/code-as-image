@@ -29,6 +29,7 @@ MINUS = bn.MINUS
 EM_DASH = "\u2014"
 SOURCE_FILES = [
     "analysis/gaps.json", "analysis/glmm.json", "analysis/contamination.json",
+    "analysis/relative_loss.json",
     "claude/analysis/gaps.json", "claude/analysis/glmm.json", "claude/analysis/contamination.json",
     "reliability/reliability.json", "layout/layout.json", "block1/findings.md", "claude/findings.md",
     "audit/summary.md", "audit/harness_suspects.csv", "audit/hand_read.csv",
@@ -207,6 +208,15 @@ def test_derived_macros_are_recomputed_from_the_json(values):
     assert values["contamShrinking"] == str(sum(g["est"] > g["all_items"] for g in gs)) == "39"
     folds = glmm["benchmarks"]["deveval"]["heldout"]["folds"]
     assert values["heldoutPositiveFoldsDev"] == str(sum(f["full"] > f["reduced"] for f in folds))
+    rel = [
+        -r["est"] / b["rates"]["text"][r["model"]]
+        for b in gaps["benchmarks"].values()
+        for r in b["main"]
+    ]
+    assert values["relLossMinAll"] == bn.plain(min(rel), 2) == "0,52"
+    assert values["relLossMaxAll"] == bn.plain(max(rel), 2) == "0,81"
+    lows = [r["lo"] for b in results(bn.OPEN_REL_LOSS)["benchmarks"].values() for r in b]
+    assert values["relLossAboveHalf"] == str(sum(lo > 0.5 for lo in lows)) == "7"
     loss = [r["est"] for b in claude["benchmarks"].values() for r in b["main"]]
     assert values["claudeLossMinAll"] == bn.fmt_pp(-max(loss))
     assert values["claudeLossMaxAll"] == bn.fmt_pp(-min(loss))

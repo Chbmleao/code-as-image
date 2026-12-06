@@ -1,9 +1,9 @@
 \section{Resultados}
 
-\subsection{Gap por modelo}
+\subsection{Resultado 1: todo modelo aberto perde com a imagem}
 \label{sec:gap}
 
-Os cinco modelos abertos passam menos testes com o contexto em imagem do que em texto, nos dois benchmarks (Figura~\ref{fig:gap}, Tabela~\ref{tab:gaps}). Os 10 intervalos agrupados ficam abaixo de zero e o maior p de Holm é \holmMaxAll. A média dos modelos é \gapMeanUjb~pp \ci{\gapMeanUjbLo}{\gapMeanUjbHi} no CoderUJB e \gapMeanDev~pp \ci{\gapMeanDevLo}{\gapMeanDevHi} no DevEval. Por modelo, o gap vai de \gapMinUjb{} a \gapMaxUjb~pp no CoderUJB e de \gapMinDev{} a \gapMaxDev~pp no DevEval. A razão de tokens de entrada, imagem sobre texto, vai de \tokenRatioMinAll{} a \tokenRatioMaxAll. O Gemma tem a menor razão (\tokenRatioGemmaTwelveUjb{} e \tokenRatioGemmaTwelveDev) e gap de \gapGemmaTwelveUjb~pp no CoderUJB e de \gapGemmaTwelveDev~pp no DevEval: a maior economia de tokens não vem com a menor perda. Extrair das respostas do DevEval o último bloco de código, em vez do primeiro, muda o gap do Qwen3.5 9B e quase não muda os dos outros modelos (Apêndice~\ref{app:secondary}).
+Os cinco modelos abertos passam menos testes com o contexto em imagem do que em texto, nos dois benchmarks (Figura~\ref{fig:gap}, Tabela~\ref{tab:gaps}). Os 10 intervalos agrupados ficam abaixo de zero e o maior p de Holm é \holmMaxAll. A média dos modelos é \gapMeanUjb~pp \ci{\gapMeanUjbLo}{\gapMeanUjbHi} no CoderUJB e \gapMeanDev~pp \ci{\gapMeanDevLo}{\gapMeanDevHi} no DevEval. Por modelo, o gap vai de \gapMinUjb{} a \gapMaxUjb~pp no CoderUJB e de \gapMinDev{} a \gapMaxDev~pp no DevEval.
 
 \begin{figure}[t]
   \centering
@@ -19,42 +19,49 @@ Os cinco modelos abertos passam menos testes com o contexto em imagem do que em 
   \resizebox{\linewidth}{!}{\input{tables/tab_gaps}}
 \end{table}
 
-O menor gap em pontos, o do Qwen2.5-VL (\gapQwenVLSevenUjb~pp no CoderUJB), é em parte piso: nenhuma execução passa em \floorTextQwenVLSevenUjb{}\% dos itens do CoderUJB em texto e em \floorTenQwenVLSevenUjb{}\% a 10 px, e em \floorTextQwenVLSevenDev{}\% e \floorTenQwenVLSevenDev{}\% no DevEval. Com pouco a perder, o gap em pontos não é uma distância entre modelos. Por isso lemos os gaps como ordem e junto do contraste em logit do GLMM. Nessa leitura o Qwen2.5-VL também tem o menor valor absoluto dos cinco, nos dois benchmarks (\contrastQwenVLSevenUjb{} no CoderUJB, \ci{\contrastQwenVLSevenUjbLo}{\contrastQwenVLSevenUjbHi}).
+O menor gap em pontos, o do Qwen2.5-VL (\gapQwenVLSevenUjb~pp no CoderUJB), é em parte piso: nenhuma execução passa em \floorTextQwenVLSevenUjb{}\% dos itens do CoderUJB em texto e em \floorTenQwenVLSevenUjb{}\% a 10 px, e em \floorTextQwenVLSevenDev{}\% e \floorTenQwenVLSevenDev{}\% no DevEval. Com pouco a perder, o gap em pontos não é uma distância entre modelos. No contraste em logit do GLMM o Qwen2.5-VL também tem o menor valor absoluto dos cinco, nos dois benchmarks (\contrastQwenVLSevenUjb{} no CoderUJB, \ci{\contrastQwenVLSevenUjbLo}{\contrastQwenVLSevenUjbHi}).
 
 
-\subsection{Fonte e tokens}
+\subsection{Resultado 2: a economia de tokens vem com perda grande}
 \label{sec:fonte}
 
-Para o Qwen3.5 27B nos dois benchmarks e para o Mistral e o Qwen3.5 9B no DevEval, 14 px supera 12 px por \sizeDiffMinAll{} a \sizeDiffMaxAll~pp, com o IC agrupado acima de zero. Os intervalos não têm correção; esses quatro pares resistem à de Benjamini-Hochberg (BH) para comparações múltiplas na família planejada (maior p~=~\sizeUpMaxBh). Nos outros pares de modelo e benchmark o intervalo da diferença inclui zero. A Figura~\ref{fig:size-tokens} põe o gap de cada tamanho contra a razão de tokens do mesmo tamanho. No Gemma, o modelo de menor razão de tokens, o intervalo das diferenças entre tamanhos inclui zero (Tabelas~\ref{tab:sizes} e~\ref{tab:size-diffs}).
+O contexto em imagem usa de \tokenRatioMinAll{} a \tokenRatioMaxAll{} dos tokens de entrada do texto, conforme o modelo (Tabela~\ref{tab:gaps}). Em troca, cada modelo perde uma fração de \relLossMinAll{} a \relLossMaxAll{} da aprovação que tinha em texto: essa perda relativa é o módulo do gap dividido pela taxa em texto, com intervalo de 95\% por reamostragem de projetos. A maior economia vem com a maior perda relativa pontual: o Gemma tem a menor razão de tokens (\tokenRatioGemmaTwelveUjb{} e \tokenRatioGemmaTwelveDev) e perde \relLossGemmaTwelveUjb{} \ci{\relLossGemmaTwelveUjbLo}{\relLossGemmaTwelveUjbHi} no CoderUJB e \relLossGemmaTwelveDev{} \ci{\relLossGemmaTwelveDevLo}{\relLossGemmaTwelveDevHi} no DevEval, com intervalos que se sobrepõem aos de outros modelos. Se a troca compensa depende do custo de uma resposta reprovada, que não medimos. Na estimativa pontual, nenhum dos cinco mantém metade da aprovação que tinha em texto; em \relLossAboveHalf{} dos 10 casos o intervalo inteiro fica acima da metade.
+
+Aumentar a fonte gasta mais tokens e recupera pouco (Figura~\ref{fig:size-tokens}). Em quatro pares de modelo e benchmark, 14 px supera 12 px por \sizeDiffMinAll{} a \sizeDiffMaxAll~pp, e as quatro diferenças resistem à correção de Benjamini-Hochberg (BH; maior p~=~\sizeUpMaxBh). Nos outros o intervalo da diferença inclui zero, inclusive no Gemma.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.8\linewidth]{figures/fig_size_tokens}
-  \caption{Gap, imagem menos texto, contra a razão de tokens (imagem sobre texto) nos tamanhos de 10, 12 e 14 px. Cada linha é um modelo e cada painel um benchmark; os pontos são estimativas, sem intervalo, e em cada linha vão de 10 a 14 px da esquerda para a direita. O Qwen3.5 27B e o 9B usam o mesmo tokenizador, então seus pontos têm o mesmo x. Mais à esquerda há mais economia, mais abaixo há mais perda.}
+  \includegraphics[width=0.72\linewidth]{figures/fig_size_tokens}
+  \caption{Gap, imagem menos texto, contra a razão de tokens (imagem sobre texto) nos tamanhos de 10, 12 e 14 px. Cada linha é um modelo e cada painel um benchmark; os pontos são estimativas, sem intervalo, e em cada linha vão de 10 a 14 px da esquerda para a direita. O Qwen3.5 27B e o 9B usam o mesmo tokenizador e têm o mesmo x.}
   \label{fig:size-tokens}
 \end{figure}
 
-\subsection{A penalidade é igual entre itens e modelos?}
+\subsection{Resultado 3: a penalidade da imagem varia entre itens}
 \label{sec:penalidade}
 
-Entre modelos, a penalidade não é igual: o contraste em logit difere entre os cinco nos dois benchmarks (Tabela~\ref{tab:gaps}; teste no Apêndice~\ref{app:secondary}).
+Se a imagem tirasse o mesmo de todo item, em logit, os itens difíceis em texto seriam os mesmos em imagem. A Figura~\ref{fig:item-corr} compara a correlação observada entre as duas dificuldades com a faixa que esse caso produz em \corrSims{} simulações do GLMM sem o termo item:condição. A correlação observada fica abaixo da faixa nos 3 tamanhos do DevEval e em \corrBelowRefUjb{} dos 3 do CoderUJB; a exceção é o CoderUJB a 14 px (\corrFourteenUjb, faixa \ci{\corrFourteenUjbRefLo}{\corrFourteenUjbRefHi}). Para referência, duas execuções isoladas em texto correlacionam \slopeTextRunCorrUjb{} no CoderUJB e \slopeTextRunCorrDev{} no DevEval. Piso e discriminação diferente entre as condições também baixam a correlação, e não os separamos.
 
-Entre itens, a penalidade varia no DevEval, e no CoderUJB o apoio é mais fraco. O desvio-padrão de item:condição é \sdItemConditionUjb{} \ci{\sdItemConditionUjbLo}{\sdItemConditionUjbHi} no CoderUJB e \sdItemConditionDev{} \ci{\sdItemConditionDevLo}{\sdItemConditionDevHi} no DevEval, em logit. A variação da penalidade entre itens equivale a \sdRatioUjb{} (CoderUJB) e \sdRatioDev{} (DevEval) da variação da dificuldade dos itens. Fora da amostra, o modelo com esse termo prevê melhor os repositórios deixados de fora nas \heldoutFoldsDev{} divisões do DevEval. No CoderUJB ele ganha em \heldoutPositiveFoldsUjb{} de \heldoutFoldsUjb, e a diferença não se distingue de zero (Tabela~\ref{tab:secondary}). Testados um a um, nenhum item sobrevive à correção de BH, nos dois benchmarks: a penalidade varia entre itens, mas não identificamos quais (contagens, correlação da dificuldade entre texto e imagem e análises secundárias no Apêndice~\ref{app:item-corr} e na Tabela~\ref{tab:secondary}).
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.72\linewidth]{figures/fig_item_corr}
+  \caption{Correlação de Pearson da dificuldade dos itens, em logit, entre texto e cada tamanho de imagem. Os pontos são os valores observados e a faixa clara é o intervalo central de 95\% simulado para uma penalidade igual em todo item.}
+  \label{fig:item-corr}
+\end{figure}
+
+O GLMM mede a mesma coisa pelo desvio-padrão de item:condição: \sdItemConditionUjb{} \ci{\sdItemConditionUjbLo}{\sdItemConditionUjbHi} no CoderUJB e \sdItemConditionDev{} \ci{\sdItemConditionDevLo}{\sdItemConditionDevHi} no DevEval, em logit. Fora da amostra, o modelo com esse termo prevê melhor os repositórios deixados de fora nas \heldoutFoldsDev{} divisões do DevEval. No CoderUJB ele ganha em \heldoutPositiveFoldsUjb{} de \heldoutFoldsUjb, e a diferença não se distingue de zero: com \nClustersUjb{} projetos, a comparação é inconclusiva. Testados um a um, nenhum item sobrevive à correção de BH, nos dois benchmarks: a penalidade varia entre itens, mas não identificamos quais. Entre modelos a penalidade também não é igual: o contraste em logit difere entre os cinco nos dois benchmarks (Tabela~\ref{tab:gaps}).
 
 
 \subsection{Confiabilidade e ordem}
 \label{sec:conf}
 
-O coeficiente G vai de 0 a 1 e diz quanto a ordem dos cinco modelos se repetiria com outros itens. O G vai de \gFiniteMinDev{} a \gFiniteMaxDev{} no DevEval e de \gFiniteMinUjb{} a \gFiniteMaxUjb{} no CoderUJB, exceto a 12 px, onde cai a \gFiniteTwelveUjb{} \ci{\gFiniteTwelveUjbLo}{\gFiniteTwelveUjbHi}, intervalo largo demais para confiar na ordem. O Qwen3.5 27B é o primeiro em todas as condições e o Qwen2.5-VL é o último em texto, nos dois benchmarks. O Gemma e o Qwen3.5 9B trocam de posição entre texto e imagem com probabilidade \swapGemmaQwenNineUjb{} no CoderUJB e \swapGemmaQwenNineDev{} no DevEval.
+O coeficiente G vai de \gFiniteMinDev{} a \gFiniteMaxDev{} no DevEval e de \gFiniteMinUjb{} a \gFiniteMaxUjb{} no CoderUJB, exceto no CoderUJB a 12 px, onde cai a \gFiniteTwelveUjb{} \ci{\gFiniteTwelveUjbLo}{\gFiniteTwelveUjbHi}, intervalo largo demais para confiar na ordem. O Qwen3.5 27B é o primeiro em todas as condições e o Qwen2.5-VL é o último em texto, nos dois benchmarks. O Gemma e o Qwen3.5 9B trocam de posição entre texto e imagem com probabilidade \swapGemmaQwenNineUjb{} no CoderUJB e \swapGemmaQwenNineDev{} no DevEval.
 
 \subsection{Contaminação}
 \label{sec:contam}
 
-Um item é marcado quando outro modelo reproduz a referência token a token em alguma execução de texto: são \copiedItemsUjb{} itens do CoderUJB e \copiedItemsDev{} do DevEval (Tabela~\ref{tab:contam}). Sem os itens marcados, \contamShrinking{} dos \contamGaps{} gaps (5 modelos e 2 benchmarks, na média dos tamanhos e em cada um dos 3) ficam menos negativos, e os \contamGaps{} seguem negativos (controle de itens sorteados no Apêndice~\ref{app:contamination}). Os itens marcados perdem mais: o gap só neles vai de \flaggedGapMinUjb{} a \flaggedGapMaxUjb~pp no CoderUJB e de \flaggedGapMinDev{} a \flaggedGapMaxDev~pp no DevEval, e nesses itens os modelos também passam mais em texto. Isto é uma associação, de uma análise fora do plano, e não mostra que a cópia causa a perda.
+Um item é marcado quando outro modelo reproduz a referência token a token em alguma execução de texto: são \copiedItemsUjb{} itens do CoderUJB e \copiedItemsDev{} do DevEval. Sem os itens marcados, \contamShrinking{} dos \contamGaps{} gaps (5 modelos e 2 benchmarks, na média dos tamanhos e em cada um dos 3) ficam menos negativos, e os \contamGaps{} seguem negativos. Os itens marcados perdem mais: o gap só neles vai de \flaggedGapMinUjb{} a \flaggedGapMaxUjb~pp no CoderUJB e de \flaggedGapMinDev{} a \flaggedGapMaxDev~pp no DevEval, e nesses itens os modelos também passam mais em texto. Isso é uma associação, de uma análise fora do plano, e não mostra que a cópia causa a perda.
 
 \subsection{Exploratório}
 \label{sec:explor}
 
-Na rodada exploratória com o Claude, em condições diferentes das abertas (Seção~\ref{sec:modelos}), o Sonnet 5.5 e o Opus 5.5 perdem de \claudeLossMinAll{} a \claudeLossMaxAll~pp, e os 4 intervalos agrupados ficam abaixo de zero (Tabela~\ref{tab:claude}, Figura~\ref{fig:claude}). O intervalo por item do Opus no CoderUJB inclui zero (\ci{\gapItemOpusUjbLo}{\gapItemOpusUjbHi}). O Claude perde menos que os abertos. Essa diferença, estimada em logit no Apêndice~\ref{app:claude}, descreve só esses sete modelos, não tem p, e mistura o modelo com a temperatura e a API.
-
-Nas duas rodadas do Claude a marca de cópia cobre mais da metade dos itens (\flaggedSonnetUjb{} e \flaggedOpusUjb{} de \nItemsUjb{} no CoderUJB, \flaggedSonnetDev{} e \flaggedOpusDev{} de \nItemsDev{} no DevEval), então o controle de itens sorteados não informa nesses casos. No primeiro bloco da coleta, também exploratório, os erros a mais em imagem são erros de nome e os itens mais longos perdem mais (Apêndice~\ref{app:block1}).
+Na rodada exploratória com o Claude, em condições diferentes das abertas (Seção~\ref{sec:modelos}), o Sonnet 5.5 e o Opus 5.5 perdem de \claudeLossMinAll{} a \claudeLossMaxAll~pp, e os 4 intervalos agrupados ficam abaixo de zero. O intervalo por item do Opus no CoderUJB inclui zero (\ci{\gapItemOpusUjbLo}{\gapItemOpusUjbHi}). O Claude perde menos que os abertos. Essa diferença, estimada em logit, descreve só esses sete modelos, não tem p, e mistura o modelo com a temperatura e a API.

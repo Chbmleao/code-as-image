@@ -45,6 +45,7 @@ CONDITIONS = (("text", "Text"), *[(c, w) for c, w, _ in SIZES])
 
 OPEN_GAPS = "analysis/gaps.json"
 OPEN_GLMM = "analysis/glmm.json"
+OPEN_REL_LOSS = "analysis/relative_loss.json"
 OPEN_CONTAM = "analysis/contamination.json"
 CLAUDE_GAPS = "claude/analysis/gaps.json"
 CLAUDE_GLMM = "claude/analysis/glmm.json"
@@ -324,11 +325,20 @@ def model_macros(t: Table, repo: dict[str, str]) -> None:
                 t.add(f"textRate{M}{B}", gaps(gaps_file, bench, "rates", "text", name), "pp")
                 ratio = gaps(gaps_file, bench, "token_ratio", name, "mean_over_sizes")
                 t.add(f"tokenRatio{M}{B}", ratio, "dec2")
+                if gaps_file == OPEN_GAPS:
+                    loss = (bench, Sel("model", name))
+                    t.interval(f"relLoss{M}{B}", lambda k, s=loss: rel_loss(*s, k), "dec2")
                 contrast = gaps(glmm_file, bench, "contrast", Sel("model", repo[name]))
                 t.interval(f"contrast{M}{B}", lambda k, c=contrast: J(c.file, *c.steps, k), "dec2")
 
 
+def rel_loss(bench: str, *steps: Any) -> J:
+    """The share of the text pass rate that a model loses with the image."""
+    return J(OPEN_REL_LOSS, "benchmarks", bench, *steps)
+
+
 def summary_macros(t: Table) -> None:
+    t.add("corrSims", J(OPEN_GLMM, "settings", "sims"), "int")
     for bench, B in BENCHES:
         t.add(f"nItems{B}", gaps(OPEN_GAPS, bench, "n_items"), "int")
         t.add(f"nClusters{B}", gaps(OPEN_GAPS, bench, "n_clusters"), "int")
@@ -352,6 +362,16 @@ def summary_macros(t: Table) -> None:
         Fn("max(token_ratio[].mean_over_sizes)", lambda *v: max(map(max, v)), *both),
         "dec2",
     )
+    losses = [rel_loss(b, ANY, "est") for b, _ in BENCHES]
+    t.add("relLossMinAll", Fn("min([].est)", lambda *v: min(map(min, v)), *losses), "dec2")
+    t.add("relLossMaxAll", Fn("max([].est)", lambda *v: max(map(max, v)), *losses), "dec2")
+    lows = [rel_loss(b, ANY, "lo") for b, _ in BENCHES]
+    t.add(
+        "relLossAboveHalf",
+        Fn("count([].lo > 0.5)", lambda *v: sum(lo > 0.5 for b in v for lo in b), *lows),
+        "int",
+    )
+    t.add("relLossDraws", J(OPEN_REL_LOSS, "settings", "n_boot"), "int")
     holms = [gaps(OPEN_GAPS, b, "main", ANY, "holm") for b, _ in BENCHES]
     t.add(
         "holmMaxAll",
@@ -885,6 +905,24 @@ def check_gemma_tokens(src: Sources) -> bool:
     return True
 
 
+def check_relative_loss(src: Sources) -> bool:
+    """Every relative loss matches the gap over the text rate and is above one half, and Gemma has
+    the largest one in both benchmarks, with an interval that overlaps another model's."""
+    for b, _ in BENCHES:
+        B = src.json(OPEN_GAPS)["benchmarks"][b]
+        rows = {r["model"]: r for r in src.json(OPEN_REL_LOSS)["benchmarks"][b]}
+        for r in B["main"]:
+            if abs(rows[r["model"]]["est"] + r["est"] / B["rates"]["text"][r["model"]]) > 1e-5:
+                return False
+        top = max(rows, key=lambda m: rows[m]["est"])
+        others_hi = max(r["hi"] for m, r in rows.items() if m != top)
+        if min(r["est"] for r in rows.values()) <= 0.5 or top != "Gemma 4 12B":
+            return False
+        if rows[top]["lo"] >= others_hi:
+            return False
+    return True
+
+
 def check_floor_smallest(src: Sources) -> bool:
     """Qwen2.5-VL has the smallest gap and the smallest logit contrast of the 5 in both benchmarks."""
     repo = repos(src)
@@ -1051,6 +1089,10 @@ def check_open_hand_read(src: Sources) -> bool:
 
 
 PREDICATES: tuple[tuple[str, Callable[[Sources], bool]], ...] = (
+    (
+        "no point estimate keeps half of the text pass rate; Gemma loses most, intervals overlap",
+        check_relative_loss,
+    ),
     ("both hand reads have 10 answers in each of the 4 conditions", check_hand_reads_balanced),
     (
         "the 4 pairs where 14 px beats 12 px keep a BH p below 0.05 in the planned family",
@@ -1251,6 +1293,20 @@ def tab_item_ci(src: Sources) -> str:
                 (r,) = [x for x in rows if x["model"] == name]
                 cells.append(fmt_ci(fmt_pp(r["item"]["lo"]), fmt_pp(r["item"]["hi"])))
             lines.append(" & ".join([name, *cells]) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}", ""]
+    return "\n".join(lines)
+
+
+def tab_rel_loss(src: Sources) -> str:
+    """Share of the text pass rate lost with the image, with its resample interval."""
+    header = "Modelo & " + " & ".join(title for title in BENCH_TITLE.values())
+    lines = [TABLE_HEAD.format(spec="lcc", header=header).rstrip("\n")]
+    for name, _ in OPEN_MODELS:
+        cells = []
+        for bench, _ in BENCHES:
+            (r,) = [x for x in src.json(OPEN_REL_LOSS)["benchmarks"][bench] if x["model"] == name]
+            cells.append(f"{plain(r['est'], 2)} {fmt_ci(plain(r['lo'], 2), plain(r['hi'], 2))}")
+        lines.append(" & ".join([name, *cells]) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}", ""]
     return "\n".join(lines)
 
@@ -1509,6 +1565,7 @@ def generate(src: Sources) -> tuple[str, dict[str, str], list[str]]:
         ("tab_sizes", lambda: tab_sizes(src)),
         ("tab_size_diffs", lambda: tab_size_diffs(src)),
         ("tab_item_ci", lambda: tab_item_ci(src)),
+        ("tab_rel_loss", lambda: tab_rel_loss(src)),
         ("tab_hand_read", lambda: tab_hand_read(src)),
         ("tab_contam", lambda: tab_contam(src)),
         ("tab_secondary", lambda: tab_secondary(src)),
