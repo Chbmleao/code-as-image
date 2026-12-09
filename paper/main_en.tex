@@ -1,0 +1,57 @@
+\documentclass{article}
+
+\usepackage[main,final]{neurips_2025}
+% tectonic is XeTeX and cannot load the style's ptm font; Overleaf defaults to pdfLaTeX
+\usepackage{iftex}
+\ifTUTeX
+  \usepackage{fontspec}
+  \setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\else
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+\fi
+\usepackage[english]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{xspace}
+\usepackage[hidelinks]{hyperref}
+
+% the final option prints a NeurIPS acceptance line, and this is a course paper
+\makeatletter
+\renewcommand{\@noticestring}{Final course project, PPGCC, UFMG, 2026.}
+\makeatother
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+% \unskip drops the space \xspace leaves after a number macro
+\newcommand{\ci}[2]{[#1\unskip, #2\unskip]}
+
+\input{numbers_en}
+
+\title{Code as image: how much vision-language models lose when they read the repository context in pixels}
+
+\author{%
+  Carlos Henrique Brito Malta Leão \\
+  Programa de Pós-Graduação em Ciência da Computação \\
+  Universidade Federal de Minas Gerais \\
+  \texttt{chbmleao@ufmg.br}
+}
+
+\begin{document}
+
+\maketitle
+
+\input{sections_en/abstract}
+\input{sections_en/intro}
+\input{sections_en/related}
+\input{sections_en/methods}
+\input{sections_en/results}
+\input{sections_en/discussion}
+\input{sections_en/limitations}
+\input{sections_en/conclusion}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

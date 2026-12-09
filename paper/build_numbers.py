@@ -30,6 +30,27 @@ ROOT = HERE.parent
 
 MINUS = r"\ensuremath{-}"
 
+# Decimal mark, interval separator and the words of Table 1; set_lang("en") swaps them.
+DECIMAL = ","
+CI_SEP = "; "
+TAB_MODELS = {
+    "header": r"Modelo & Texto (\%) & Gap (pp) & IC 95\% & Contraste (logit) & IC 95\% & Razão de tokens",
+    "items": "itens",
+    "mean": "Média dos modelos",
+}
+TAB_MODELS_EN = {
+    "header": r"Model & Text (\%) & Gap (pp) & 95\% CI & Contrast (logit) & 95\% CI & Token ratio",
+    "items": "items",
+    "mean": "Mean of models",
+}
+
+
+def set_lang(lang: str) -> None:
+    """Switch the number formats and the Table 1 wording to English."""
+    global DECIMAL, CI_SEP, TAB_MODELS
+    if lang == "en":
+        DECIMAL, CI_SEP, TAB_MODELS = ".", ", ", TAB_MODELS_EN
+
 OPEN_MODELS = (
     ("Qwen3.5 27B", "QwenTwentySeven"),
     ("Gemma 4 12B", "GemmaTwelve"),
@@ -66,7 +87,7 @@ class SourceError(Exception):
 def plain(x: float, d: int) -> str:
     s = f"{x:.{d}f}"
     neg = s.startswith("-") and float(s) != 0
-    return (MINUS if neg else "") + s.lstrip("-").replace(".", ",")
+    return (MINUS if neg else "") + s.lstrip("-").replace(".", DECIMAL)
 
 
 def fmt_pp(x: float) -> str:
@@ -78,7 +99,8 @@ def fmt_p(p: float) -> str:
         raise ValueError(f"p-value out of range: {p}")
     if p < 1e-3:
         mantissa, exp = f"{p:.1e}".split("e")
-        return rf"${mantissa.replace('.', '{,}')} \times 10^{{{int(exp)}}}$"
+        mark = "{,}" if DECIMAL == "," else DECIMAL
+        return rf"${mantissa.replace('.', mark)} \times 10^{{{int(exp)}}}$"
     return plain(p, 1 - math.floor(math.log10(p)))
 
 
@@ -89,8 +111,8 @@ def fmt_int(x: float) -> str:
 
 
 def fmt_ci(lo: str, hi: str) -> str:
-    # semicolon, since the comma is the decimal mark
-    return f"[{lo}; {hi}]"
+    # a semicolon where the comma is the decimal mark
+    return f"[{lo}{CI_SEP}{hi}]"
 
 
 def _bad_version(x: Any) -> str:
@@ -1195,16 +1217,13 @@ TABLE_HEAD = r"""\begin{{tabular}}{{{spec}}}
 def tab_models(src: Sources, gaps_file: str, glmm_file: str, models: tuple, mean: bool) -> str:
     repo = repos(src)
     ncol = 7
-    header = (
-        r"Modelo & Texto (\%) & Gap (pp) & IC 95\% & Contraste (logit) & IC 95\% & Razão de tokens"
-    )
-    lines = [TABLE_HEAD.format(spec="lrrcrcr", header=header).rstrip("\n")]
+    lines = [TABLE_HEAD.format(spec="lrrcrcr", header=TAB_MODELS["header"]).rstrip("\n")]
     for i, (bench, _) in enumerate(BENCHES):
         B = src.json(gaps_file)["benchmarks"][bench]
         if i:
             lines.append(r"\midrule")
         lines.append(
-            rf"\multicolumn{{{ncol}}}{{l}}{{\emph{{{BENCH_TITLE[bench]}, {B['n_items']} itens}}}} \\"
+            rf"\multicolumn{{{ncol}}}{{l}}{{\emph{{{BENCH_TITLE[bench]}, {B['n_items']} {TAB_MODELS['items']}}}}} \\"
         )
         contrasts = {c["model"]: c for c in src.json(glmm_file)["benchmarks"][bench]["contrast"]}
         for name, _ in models:
@@ -1229,7 +1248,7 @@ def tab_models(src: Sources, gaps_file: str, glmm_file: str, models: tuple, mean
             lines.append(
                 " & ".join(
                     [
-                        r"\emph{Média dos modelos}",
+                        rf"\emph{{{TAB_MODELS['mean']}}}",
                         "",
                         fmt_pp(p["est"]),
                         fmt_ci(fmt_pp(p["lo"]), fmt_pp(p["hi"])),
@@ -1582,7 +1601,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=HERE)
     ap.add_argument("--root", type=Path, default=ROOT, help="repo root holding results/ and docs/")
+    ap.add_argument("--lang", choices=("pt", "en"), default="pt")
     args = ap.parse_args(argv)
+    set_lang(args.lang)
     numbers, tables, errors = generate(Sources(args.root))
     if errors:
         print("build_numbers failed:", file=sys.stderr)
@@ -1590,11 +1611,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {e}", file=sys.stderr)
         return 1
     (args.out / "tables").mkdir(parents=True, exist_ok=True)
-    (args.out / "numbers.tex").write_text(numbers, encoding="utf-8")
+    suffix = "" if args.lang == "pt" else f"_{args.lang}"
+    if suffix:
+        # the English paper has Table 1 only
+        tables = {"tab_gaps": tables["tab_gaps"]}
+    (args.out / f"numbers{suffix}.tex").write_text(numbers, encoding="utf-8")
     for name, body in tables.items():
-        (args.out / "tables" / f"{name}.tex").write_text(body, encoding="utf-8")
+        (args.out / "tables" / f"{name}{suffix}.tex").write_text(body, encoding="utf-8")
     n = numbers.count(r"\newcommand")
-    print(f"numbers.tex: {n} macros; tables: {' '.join(sorted(tables))}")
+    print(f"numbers{suffix}.tex: {n} macros; tables: {' '.join(sorted(tables))}")
     return 0
 
 

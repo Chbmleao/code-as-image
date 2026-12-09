@@ -1,10 +1,11 @@
 """Write the figures of the paper (UFM-14) to paper/figures/ as vector PDFs.
 
-    uv run python paper/build_figures.py [--out DIR]
+    uv run python paper/build_figures.py [--out DIR] [--lang en]
 
 The plotting helpers are copied and adapted from deliverables/banner/build.py (which is not
 imported): Portuguese labels, decimal comma, true minus sign, DejaVu Sans, widths for a NeurIPS
-column (5.5 in). A run changes no byte of the PDFs unless the results change.
+column (5.5 in). --lang en writes the three figures of the body as fig_*_en.pdf, with English
+labels and a decimal point. A run changes no byte of the PDFs unless the results change.
 """
 
 from __future__ import annotations
@@ -33,9 +34,31 @@ WIDTH = 5.5
 
 MINUS = "−"
 
+TEXT_PT = {
+    "decimal": ",",
+    "mean": "Média dos modelos",
+    "gap": f"Diferença imagem {MINUS} texto (pp)",
+    "gap_bars": "; barras: IC 95% agrupado por projeto ou repositório",
+    "ratio": "Razão de tokens (imagem / texto)",
+    "text": "texto",
+    "corr": "Correlação da dificuldade dos itens (logit) entre texto e imagem",
+    "band": "faixa com penalidade igual em todo item",
+}
+TEXT_EN = {
+    "decimal": ".",
+    "mean": "Mean of models",
+    "gap": f"Image {MINUS} text gap (pp)",
+    "gap_bars": "; bars: 95% CI clustered by project or repository",
+    "ratio": "Token ratio (image / text)",
+    "text": "text",
+    "corr": "Correlation of item difficulty (logit) between text and image",
+    "band": "band with the same penalty on every item",
+}
+TEXT = TEXT_PT
+
 
 def num(x: float, d: int = 1) -> str:
-    return f"{x:.{d}f}".replace("-", MINUS).replace(".", ",")
+    return f"{x:.{d}f}".replace("-", MINUS).replace(".", TEXT["decimal"])
 
 
 def pp(frac: float) -> float:
@@ -95,7 +118,7 @@ def fig_gap(gaps: dict, names=None, mean=True, xlim=(-46, 4), step=10, height=2.
         for n in names
     ]
     if mean:
-        rows.append(("Média dos modelos", {b: gaps["benchmarks"][b]["pooled"] for b in BENCHES}))
+        rows.append((TEXT["mean"], {b: gaps["benchmarks"][b]["pooled"] for b in BENCHES}))
     off = {"coderujb": -0.17, "deveval": 0.17}
     fig, ax = plt.subplots(figsize=(WIDTH, height))
     for y, (_, by_bench) in enumerate(rows):
@@ -117,7 +140,7 @@ def fig_gap(gaps: dict, names=None, mean=True, xlim=(-46, 4), step=10, height=2.
     ax.set_axisbelow(True)
     for s in ("top", "right", "left"):
         ax.spines[s].set_visible(False)
-    ax.set_xlabel(f"Diferença imagem {MINUS} texto (pp); barras: IC 95% agrupado por projeto ou repositório")
+    ax.set_xlabel(TEXT["gap"] + TEXT["gap_bars"])
     handles = [
         plt.Line2D([], [], color=COLOR[b], marker="o", lw=1.8, ms=4.6, mec="white", mew=0.6)
         for b in BENCHES
@@ -166,8 +189,8 @@ def fig_size_tokens(gaps: dict):
         ax.set_axisbelow(True)
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
-        ax.set_xlabel("Razão de tokens (imagem / texto)")
-    axes[0].set_ylabel(f"Diferença imagem {MINUS} texto (pp)")
+        ax.set_xlabel(TEXT["ratio"])
+    axes[0].set_ylabel(TEXT["gap"])
     handles = [
         plt.Line2D([], [], color=colors[n], marker=markers[n], lw=0.9, ms=4.6, mec="white", mew=0.5)
         for n in names
@@ -204,7 +227,7 @@ def fig_item_corr(glmm: dict):
                 solid_capstyle="butt",
             )
             ax.plot(c["observed"], y + off[b], "o", color=COLOR[b], ms=4.6, mec="white", mew=0.6)
-    ax.set_yticks(range(len(SIZES_PX)), [f"texto × {px} px" for px in SIZES_PX])
+    ax.set_yticks(range(len(SIZES_PX)), [f"{TEXT['text']} × {px} px" for px in SIZES_PX])
     ax.set_ylim(len(SIZES_PX) - 0.45, -0.55)
     ax.set_xlim(*xlim)
     ax.xaxis.set_major_locator(MultipleLocator(0.1))
@@ -213,14 +236,14 @@ def fig_item_corr(glmm: dict):
     ax.set_axisbelow(True)
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
-    ax.set_xlabel("Correlação da dificuldade dos itens (logit) entre texto e imagem")
+    ax.set_xlabel(TEXT["corr"])
     handles = [
         plt.Line2D([], [], color=COLOR[b], marker="o", lw=0, ms=4.6, mec="white", mew=0.6)
         for b in BENCHES
     ] + [plt.Line2D([], [], color="#c3cad4", lw=4.6, solid_capstyle="butt")]
     ax.legend(
         handles,
-        [BENCH_LABEL[b] for b in BENCHES] + ["faixa com penalidade igual em todo item"],
+        [BENCH_LABEL[b] for b in BENCHES] + [TEXT["band"]],
         frameon=False,
         ncol=3,
         loc="lower center",
@@ -236,7 +259,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=HERE)
     ap.add_argument("--root", type=Path, default=ROOT, help="repo root holding results/")
+    ap.add_argument("--lang", choices=("pt", "en"), default="pt")
     args = ap.parse_args(argv)
+    global TEXT
+    TEXT = TEXT_EN if args.lang == "en" else TEXT_PT
+    suffix = "" if args.lang == "pt" else f"_{args.lang}"
     setup_matplotlib()
     gaps = load(args.root, "analysis/gaps.json")
     glmm = load(args.root, "analysis/glmm.json")
@@ -249,9 +276,11 @@ def main(argv: list[str] | None = None) -> int:
         "fig_size_tokens": fig_size_tokens(gaps),
         "fig_item_corr": fig_item_corr(glmm),
     }
+    if suffix:
+        plt.close(figs.pop("fig_claude"))
     for stem, fig in figs.items():
-        save(fig, args.out / "figures" / f"{stem}.pdf")
-    print("figures: " + " ".join(f"{stem}.pdf" for stem in figs))
+        save(fig, args.out / "figures" / f"{stem}{suffix}.pdf")
+    print("figures: " + " ".join(f"{stem}{suffix}.pdf" for stem in figs))
     return 0
 
 

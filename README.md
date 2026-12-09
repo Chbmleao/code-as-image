@@ -160,6 +160,10 @@ The build also writes the tables `tab_sizes`, `tab_size_diffs`, `tab_item_ci`, `
 `fig_claude.pdf`. They belonged to the appendix, which is not in the PDF; `paper/sections/appendix.tex`
 is kept but not built.
 
+`paper/build.py --lang en` builds the English paper, `paper/out/paper_en.pdf`, from `paper/main_en.tex`
+and `paper/sections_en/`; its generated files end in `_en`. `deliverables/banner/build.py --lang en`
+does the same for the banner, from `banner.en.html`.
+
 `paper/build.py` runs `paper/build_numbers.py` and `paper/build_figures.py` first, then tectonic
 (the `tectonic` on `PATH`, or `/opt/homebrew/bin/tectonic`); the first tectonic run downloads its TeX files. `paper/out/` is
 not committed. `studies/pilot/`, `studies/model_panel/`

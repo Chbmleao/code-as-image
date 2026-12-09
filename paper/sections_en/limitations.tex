@@ -1,0 +1,14 @@
+\section{Limitations}
+\label{sec:limit}
+\textit{Models.} The five open models go from 7B to 27B, and the gap holds for each one, not for other families. Claude is exploratory (Section~\ref{sec:explor}).
+
+\textit{One renderer.} Indentation spaces are \indentShareUjb{}\% of the rendered characters on CoderUJB and \indentShareDev{}\% on DevEval (item mean, before the item exclusions). CodeShrink \citep{tang2026codeshrink} reports that rendering without whitespace improves the completion of Qwen3-VL, but we did not confirm the compression rate of the baseline, so part of the loss may come from the layout.
+
+\textit{No baseline without context.} We did not run a baseline without context, so we do not know what part of the pass rate comes from reading the context. In CodeOCR \citep{shi2026codeocr}, the image of one model falls below this baseline.
+
+\textit{Contamination and ceiling.} Without the items with a copy of the reference the gaps stay negative (Section~\ref{sec:contam}), but copying may inflate the text rate. On CoderUJB Claude is near the ceiling in text.
+
+\textit{Item-level evidence and reading versus programming.} No item survives the BH correction. We read by hand wrong answers of Sonnet 5.5 and Qwen3.5 27B on DevEval, 10 per condition, looking for false failures, answers that the grader fails and the reading labels as correct. The false failures are \handReadKeptFalseFails of \handReadKept for Sonnet and \handReadOpenFalseFails of \handReadOpenAnswers for Qwen3.5 27B.
+The transcription test was not completed, so we do not measure reading versus programming, and the only evidence of reading error is the count of name errors from the first collection block, which this text does not report.
+
+\textit{Items and construct.} Of the \underspecifiedOf sampled items that none of the seven models passes (before the exclusions), \underspecifiedItems ask for behavior that the prompt does not give. The floor is high (\floorImageMinDev{}\% to \floorImageMaxDev{}\% of the DevEval items and \floorImageMinUjb{}\% to \floorImageMaxUjb{}\% of the CoderUJB items pass with no open model with the image), and we did not audit how much of it comes from the items. The items are static, and the order of the models on CoderUJB at 12 px is unreliable (G of \gFiniteTwelveUjb). A simulation of the GLMM, on the design before the exclusions, showed contrasts biased toward zero and standard deviations estimated below the true value.

@@ -394,10 +394,10 @@ def test_final_fails_on_page_9_and_passes_on_page_8():
 def test_final_exit_code_follows_the_body_end_page(tmp_path, monkeypatch, page, code):
     pdf = tmp_path / "paper.pdf"
     pdf.write_bytes(b"")
-    monkeypatch.setattr(bld, "run_generator", lambda script: None)
-    monkeypatch.setattr(bld, "compile_pdf", lambda: ("", AUX % page, pdf))
+    monkeypatch.setattr(bld, "run_generator", lambda script, lang: None)
+    monkeypatch.setattr(bld, "compile_pdf", lambda lang: ("", AUX % page, pdf))
     monkeypatch.setattr(bld, "count_pages", lambda p: 12)
-    monkeypatch.setattr(bld, "sources", list)
+    monkeypatch.setattr(bld, "sources", lambda lang: [])
     assert bld.main(["--final"]) == code
     assert bld.main([]) == 0
 

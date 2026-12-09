@@ -1,0 +1,67 @@
+\section{Results}
+
+\subsection{Result 1: every open model loses with the image}
+\label{sec:gap}
+
+The five open models pass fewer tests with the context as an image than as text, on both benchmarks (Figure~\ref{fig:gap}, Table~\ref{tab:gaps}). The 10 clustered intervals stay below zero and the largest Holm p is \holmMaxAll. The mean of models is \gapMeanUjb~pp \ci{\gapMeanUjbLo}{\gapMeanUjbHi} on CoderUJB and \gapMeanDev~pp \ci{\gapMeanDevLo}{\gapMeanDevHi} on DevEval. Per model, the gap goes from \gapMinUjb{} to \gapMaxUjb~pp on CoderUJB and from \gapMinDev{} to \gapMaxDev~pp on DevEval.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_gap_en}
+  \caption{Difference in pass rate, image minus text, per open model and for the mean of models. The bars are the 95\% CI clustered by project (CoderUJB) or repository (DevEval), except for the mean of models, which uses the percentile CI of a joint cluster bootstrap; values to the left of zero indicate a loss with the image.}
+  \label{fig:gap}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Text rate, gap in percentage points (95\% CI clustered by project or repository; for the mean of models, the percentile CI of a joint bootstrap), logit contrast of the GLMM (95\% CI) and token ratio (image over text: item median of the prompt tokens of run 0, mean over the three sizes).}
+  \label{tab:gaps}
+  \resizebox{\linewidth}{!}{\input{tables/tab_gaps_en}}
+\end{table}
+
+The smallest gap in points, that of Qwen2.5-VL (\gapQwenVLSevenUjb~pp on CoderUJB), is partly a floor: no run passes on \floorTextQwenVLSevenUjb{}\% of the CoderUJB items in text and on \floorTenQwenVLSevenUjb{}\% at 10 px, and on \floorTextQwenVLSevenDev{}\% and \floorTenQwenVLSevenDev{}\% on DevEval. With little to lose, the gap in points is not a distance between models. In the logit contrast of the GLMM, Qwen2.5-VL also has the smallest absolute value of the five, on both benchmarks (\contrastQwenVLSevenUjb{} on CoderUJB, \ci{\contrastQwenVLSevenUjbLo}{\contrastQwenVLSevenUjbHi}).
+
+
+\subsection{Result 2: the token savings come with a large loss}
+\label{sec:fonte}
+
+The context as an image uses \tokenRatioMinAll{} to \tokenRatioMaxAll{} of the input tokens of the text, depending on the model (Table~\ref{tab:gaps}). In exchange, each model loses a fraction of \relLossMinAll{} to \relLossMaxAll{} of the pass rate it had in text: this relative loss is the absolute gap divided by the text rate, with a 95\% interval from resampling projects. The largest savings come with the largest point relative loss: Gemma has the lowest token ratio (\tokenRatioGemmaTwelveUjb{} and \tokenRatioGemmaTwelveDev) and loses \relLossGemmaTwelveUjb{} \ci{\relLossGemmaTwelveUjbLo}{\relLossGemmaTwelveUjbHi} on CoderUJB and \relLossGemmaTwelveDev{} \ci{\relLossGemmaTwelveDevLo}{\relLossGemmaTwelveDevHi} on DevEval, with intervals that overlap those of other models. Whether the trade pays off depends on the cost of a failed answer, which we do not measure. In the point estimate, none of the five keeps half of the pass rate it had in text; in \relLossAboveHalf{} of the 10 cases the whole interval is above one half.
+
+A larger font spends more tokens and recovers little (Figure~\ref{fig:size-tokens}). In four pairs of model and benchmark, 14 px beats 12 px by \sizeDiffMinAll{} to \sizeDiffMaxAll~pp, and the four differences survive the Benjamini-Hochberg correction (BH; largest p~=~\sizeUpMaxBh). In the others the interval of the difference includes zero, Gemma included.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.72\linewidth]{figures/fig_size_tokens_en}
+  \caption{Gap, image minus text, against the token ratio (image over text) at 10, 12 and 14 px. Each line is a model and each panel a benchmark; the points are estimates, without an interval, and on each line they go from 10 to 14 px from left to right. Qwen3.5 27B and 9B use the same tokenizer and have the same x.}
+  \label{fig:size-tokens}
+\end{figure}
+
+\subsection{Result 3: the image penalty varies across items}
+\label{sec:penalidade}
+
+If the image took the same from every item, in logit, the items that are hard in text would be the same ones with the image. Figure~\ref{fig:item-corr} compares the observed correlation between the two difficulties with the band this case produces in \corrSims{} simulations of the GLMM without the item:condition term. The observed correlation is below the band at the 3 sizes on DevEval and at \corrBelowRefUjb{} of the 3 on CoderUJB; the exception is CoderUJB at 14 px (\corrFourteenUjb, band \ci{\corrFourteenUjbRefLo}{\corrFourteenUjbRefHi}). For reference, two single runs in text correlate \slopeTextRunCorrUjb{} on CoderUJB and \slopeTextRunCorrDev{} on DevEval. A floor and a different discrimination between the conditions also lower the correlation, and we do not separate them.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.72\linewidth]{figures/fig_item_corr_en}
+  \caption{Pearson correlation of item difficulty, in logit, between text and each image size. The points are the observed values and the light band is the central 95\% interval simulated for a penalty that is the same on every item.}
+  \label{fig:item-corr}
+\end{figure}
+
+The GLMM measures the same thing through the item:condition standard deviation: \sdItemConditionUjb{} \ci{\sdItemConditionUjbLo}{\sdItemConditionUjbHi} on CoderUJB and \sdItemConditionDev{} \ci{\sdItemConditionDevLo}{\sdItemConditionDevHi} on DevEval, in logit. Out of sample, the model with this term predicts the held-out repositories better in the \heldoutFoldsDev{} folds of DevEval. On CoderUJB it wins in \heldoutPositiveFoldsUjb{} of \heldoutFoldsUjb, and the difference cannot be told apart from zero: with \nClustersUjb{} projects, the comparison is inconclusive. Tested one by one, no item survives the BH correction, on either benchmark: the penalty varies across items, but we do not identify which ones. Across models the penalty is not the same either: the logit contrast differs among the five on both benchmarks (Table~\ref{tab:gaps}).
+
+
+\subsection{Reliability and order}
+\label{sec:conf}
+
+The G coefficient goes from \gFiniteMinDev{} to \gFiniteMaxDev{} on DevEval and from \gFiniteMinUjb{} to \gFiniteMaxUjb{} on CoderUJB, except on CoderUJB at 12 px, where it falls to \gFiniteTwelveUjb{} \ci{\gFiniteTwelveUjbLo}{\gFiniteTwelveUjbHi}, an interval too wide to trust the order. Qwen3.5 27B is first in every condition and Qwen2.5-VL is last in text, on both benchmarks. Gemma and Qwen3.5 9B swap places between text and image with probability \swapGemmaQwenNineUjb{} on CoderUJB and \swapGemmaQwenNineDev{} on DevEval.
+
+\subsection{Contamination}
+\label{sec:contam}
+
+An item is flagged when another model reproduces the reference token by token in some text run: \copiedItemsUjb{} items of CoderUJB and \copiedItemsDev{} of DevEval. Without the flagged items, \contamShrinking{} of the \contamGaps{} gaps (5 models and 2 benchmarks, for the mean over sizes and for each of the 3) become less negative, and all \contamGaps{} stay negative. The flagged items lose more: the gap on them alone goes from \flaggedGapMinUjb{} to \flaggedGapMaxUjb~pp on CoderUJB and from \flaggedGapMinDev{} to \flaggedGapMaxDev~pp on DevEval, and on these items the models also pass more in text. This is an association, from an unplanned analysis, and it does not show that copying causes the loss.
+
+\subsection{Exploratory}
+\label{sec:explor}
+
+In the exploratory round with Claude, under conditions different from those of the open models (Section~\ref{sec:modelos}), Sonnet 5.5 and Opus 5.5 lose \claudeLossMinAll{} to \claudeLossMaxAll~pp, and the 4 clustered intervals stay below zero. The item-level interval of Opus on CoderUJB includes zero (\ci{\gapItemOpusUjbLo}{\gapItemOpusUjbHi}). Claude loses less than the open models. This difference, estimated in logit, describes only these seven models, has no p, and mixes the model with the temperature and the API.

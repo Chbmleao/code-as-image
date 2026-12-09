@@ -1,12 +1,13 @@
 """Build the paper PDF (UFM-14): numbers, figures, tectonic, then the checks on the result.
 
-    uv run python paper/build.py [--final]
+    uv run python paper/build.py [--final] [--lang en]
 
 Runs build_numbers.py and build_figures.py, compiles main.tex with tectonic into paper/out/ and
 prints the build summary. The typography check and "Undefined control sequence" always fail the
 build. --final also fails on any \\todo, any undefined reference or citation, and a body that ends
 after page 8 (the references and the appendix do not count). --overleaf also fills
-out/overleaf/ with the sources plus the generated numbers, tables and figures.
+out/overleaf/ with the sources plus the generated numbers, tables and figures. --lang en builds
+the English paper from main_en.tex and sections_en/ into out/paper_en.pdf (and out/overleaf_en/).
 """
 
 from __future__ import annotations
@@ -37,12 +38,23 @@ TYPOGRAPHY = {
 }
 
 
-def sources() -> list[Path]:
+def suffix_of(lang: str) -> str:
+    return "" if lang == "pt" else f"_{lang}"
+
+
+def generated(folder: str, ext: str, lang: str) -> list[Path]:
+    """The generated files of one language: the English ones end in _en."""
+    en = lang == "en"
+    return sorted(p for p in (HERE / folder).glob(f"*{ext}") if p.stem.endswith("_en") == en)
+
+
+def sources(lang: str = "pt") -> list[Path]:
+    s = suffix_of(lang)
     return [
-        HERE / "main.tex",
-        *sorted((HERE / "sections").glob("*.tex")),
-        *sorted((HERE / "tables").glob("*.tex")),
-        HERE / "numbers.tex",
+        HERE / f"main{s}.tex",
+        *sorted((HERE / f"sections{s}").glob("*.tex")),
+        *generated("tables", ".tex", lang),
+        HERE / f"numbers{s}.tex",
         HERE / "refs.bib",
     ]
 
@@ -117,34 +129,38 @@ def final_failures(
     return out
 
 
-def overleaf_files() -> list[Path]:
-    """Everything main.tex needs to compile elsewhere, generated files included."""
+def overleaf_files(lang: str = "pt") -> list[Path]:
+    """Everything the main file needs to compile elsewhere, generated files included."""
+    s = suffix_of(lang)
     return sorted(
         [
-            HERE / "main.tex",
-            HERE / "numbers.tex",
+            HERE / f"main{s}.tex",
+            HERE / f"numbers{s}.tex",
             HERE / "refs.bib",
             HERE / "neurips_2025.sty",
-            HERE / "plainnat-pt.bst",
-            *(HERE / "sections").glob("*.tex"),
-            *(HERE / "tables").glob("*.tex"),
-            *(HERE / "figures").glob("*.pdf"),
+            *([HERE / "plainnat-pt.bst"] if lang == "pt" else []),
+            *(HERE / f"sections{s}").glob("*.tex"),
+            *generated("tables", ".tex", lang),
+            *generated("figures", ".pdf", lang),
         ]
     )
 
 
-def write_overleaf_dir(dest: Path) -> None:
+def write_overleaf_dir(dest: Path, lang: str = "pt") -> None:
     # start empty so a file deleted here does not linger in the copy
     shutil.rmtree(dest, ignore_errors=True)
-    for path in overleaf_files():
+    for path in overleaf_files(lang):
         target = dest / path.relative_to(HERE)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
 
 
-def run_generator(script: str) -> None:
+def run_generator(script: str, lang: str = "pt") -> None:
     res = subprocess.run(
-        [sys.executable, str(HERE / script)], capture_output=True, text=True, check=False
+        [sys.executable, str(HERE / script), "--lang", lang],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     sys.stdout.write(res.stdout)
     if res.returncode:
@@ -159,25 +175,26 @@ def count_pages(pdf: Path) -> int:
     return len(re.findall(rb"/Type\s*/Page\b", pdf.read_bytes()))
 
 
-def compile_pdf() -> tuple[str, str, Path]:
+def compile_pdf(lang: str = "pt") -> tuple[str, str, Path]:
     OUT.mkdir(exist_ok=True)
+    s = suffix_of(lang)
     res = subprocess.run(
-        [TECTONIC, "-o", "out", "main.tex", "--keep-intermediates", "--keep-logs"],
+        [TECTONIC, "-o", "out", f"main{s}.tex", "--keep-intermediates", "--keep-logs"],
         cwd=HERE,
         capture_output=True,
         text=True,
         check=False,
     )
-    log_file = OUT / "main.log"
+    log_file = OUT / f"main{s}.log"
     log = log_file.read_text(errors="replace") if log_file.exists() else ""
     log += "\n" + res.stdout + "\n" + res.stderr
     if res.returncode:
         sys.stderr.write(res.stderr[-3000:])
         _, _, fatal = log_problems(log)
         sys.exit("tectonic failed" + (f": {fatal[0]}" if fatal else ""))
-    aux = (OUT / "main.aux").read_text(errors="replace")
-    pdf = OUT / "paper.pdf"
-    shutil.copyfile(OUT / "main.pdf", pdf)
+    aux = (OUT / f"main{s}.aux").read_text(errors="replace")
+    pdf = OUT / f"paper{s}.pdf"
+    shutil.copyfile(OUT / f"main{s}.pdf", pdf)
     return log, aux, pdf
 
 
@@ -185,25 +202,27 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--final", action="store_true", help="fail on todo, undefined refs, page > 8")
     ap.add_argument("--overleaf", action="store_true", help="also fill out/overleaf/")
+    ap.add_argument("--lang", choices=("pt", "en"), default="pt")
     args = ap.parse_args(argv)
+    lang = args.lang
 
-    run_generator("build_numbers.py")
-    run_generator("build_figures.py")
-    log, aux, pdf = compile_pdf()
+    run_generator("build_numbers.py", lang)
+    run_generator("build_figures.py", lang)
+    log, aux, pdf = compile_pdf(lang)
 
     todos = []
-    for path in sources():
-        if path.suffix == ".tex" and path.name != "numbers.tex":
+    for path in sources(lang):
+        if path.suffix == ".tex" and not path.name.startswith("numbers"):
             todos += list_todos(path.read_text(encoding="utf-8"), str(path.relative_to(HERE)))
     refs, cites, fatal = log_problems(log)
     page = body_end_page(aux)
 
     typo = []
-    for path in sources():
+    for path in sources(lang):
         typo += typography_hits(path.read_text(encoding="utf-8"), str(path.relative_to(HERE)))
 
     body = f"body ends on page {page}" if page else "no body-end label"
-    print(f"paper.pdf: {body}, {count_pages(pdf)} pages total")
+    print(f"{pdf.name}: {body}, {count_pages(pdf)} pages total")
     print(f"TODO ({len(todos)}):")
     for name, n, text in todos:
         print(f"  {name}:{n}  {text}")
@@ -217,8 +236,9 @@ def main(argv: list[str] | None = None) -> int:
     for f in failures:
         print(f"FAIL {f}", file=sys.stderr)
     if args.overleaf and not failures:
-        write_overleaf_dir(OUT / "overleaf")
-        print(f"overleaf: {OUT / 'overleaf'}")
+        dest = OUT / f"overleaf{suffix_of(lang)}"
+        write_overleaf_dir(dest, lang)
+        print(f"overleaf: {dest}")
     return 1 if failures else 0
 
 
