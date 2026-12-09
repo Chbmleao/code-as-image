@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code as image</title>
+<style>
+$font_faces
+$css
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="band">
+  <div class="logo-card">$logo_left</div>
+  <div class="heading">
+    <h1>Code as image:<br><span class="subtitle">how much models lose when they read the repository context in pixels</span></h1>
+    <p class="authors">$authors</p>
+  </div>
+  <div class="logo-right">$logo_right</div>
+</header>
+
+<main class="columns">
+<div class="col left">
+
+<section class="card">
+  <h2>Introduction</h2>
+  <div class="body">
+    <p>Rendering the repository context as an image cuts the input tokens of a vision-language
+    model (VLM) [3,&nbsp;6]. But does the model still code well when it reads pixels?</p>
+    <p class="question">How much does a vision-language model lose when the repository context
+    comes as an image instead of text?</p>
+    <p class="sub">Follow-up questions</p>
+    <ol class="tight">
+      <li><b>Token savings:</b> is what is saved worth what is lost?</li>
+      <li><b>Closed models:</b> does Claude lose as much?</li>
+    </ol>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Data</h2>
+  <div class="body">
+    <table class="data">
+      <thead><tr><th></th><th class="c-cuj">CoderUJB [1]</th><th class="c-dev">DevEval [2]</th></tr></thead>
+      <tbody>
+        <tr><td>Task</td><td>a Java method</td><td>a Python function</td></tr>
+        <tr><td>Items</td><td>$coderujb_items</td><td>$deveval_items</td></tr>
+        <tr><td>Projects</td><td>$coderujb_projects</td><td>$deveval_projects</td></tr>
+      </tbody>
+    </table>
+    <p><b>Models:</b> $n_open open VLMs, from ${size_min}B to ${size_max}B (temperature
+    $temp_open); $claude_models as an exploratory extension.</p>
+    <p><b>Conditions:</b> text, or the context as an image at $px1, $px2 and $px3 px.</p>
+    <p><b>Runs:</b> $runs per model, item and condition.</p>
+  </div>
+</section>
+
+<section class="card grow">
+  <h2>Methods</h2>
+  <div class="body">
+    <p><b>1. Rendering.</b> The context becomes monospaced pages, with the indentation; the
+    instruction stays in text.</p>
+    <p><b>2. Grading.</b> The benchmark's unit tests; a pass = all of them pass.</p>
+    <p><b>3. Paired difference (gap).</b> Image &minus; text per model, averaged over the three
+    sizes, in percentage points (pp); 95% CI clustered by project (CR1) [7]; Holm over the
+    $n_gaps gaps.</p>
+    <p><b>4. Mixed model.</b> A binomial GLMM per benchmark in glmmTMB [4], extending the
+    facets model of [5]:</p>
+    <div class="formula">
+      <div><i>k<sub>imc</sub></i> ~ Binomial(<i>n<sub>imc</sub></i>, <i>p<sub>imc</sub></i>)</div>
+      <div>logit <i>p<sub>imc</sub></i> = <i>&beta;<sub>mc</sub></i> + <i>u<sub>i</sub></i>
+        + <i>u<sub>im</sub></i> + <i>u<sub>ic</sub></i> + <i>v<sub>p</sub></i>
+        + <i>v<sub>pc</sub></i> + <i>e<sub>imc</sub></i></div>
+      <div class="note"><i>i</i> item, <i>m</i> model, <i>c</i> condition, <i>p</i> project;
+      <i>e</i> absorbs the overdispersion.</div>
+    </div>
+    <p><b>5. Copies.</b> The gaps are recomputed without the items where some other model copies
+    the reference solution.</p>
+  </div>
+</section>
+
+</div>
+<div class="col right">
+
+<section class="card grow">
+  <h2>Results</h2>
+  <div class="body results">
+    <article>
+      <h3>1 · Every open model loses a lot; Claude loses little</h3>
+      <div class="fig">$fig_main</div>
+      <p>Open-model mean: <b>$coderujb_mean pp</b> $coderujb_mean_ci on CoderUJB and
+      <b>$deveval_mean pp</b> $deveval_mean_ci on DevEval; the $n_gaps gaps stay below zero
+      with Holm (p &le; $holm_max). Claude is near the ceiling on CoderUJB ($claude_text_c% in text), where
+      the item-level CI of Opus includes zero.</p>
+    </article>
+    <article>
+      <h3>2 · The token savings do not make up for the loss</h3>
+      <div class="fig">$fig_tokens</div>
+      <p>As an image the prompt costs $ratio_min% to $ratio_max% of the text tokens, but each model
+      loses $rel_min% to $rel_max% of what it got right in text.</p>
+    </article>
+    <article>
+      <h3>3 · The image changes which items are hard</h3>
+      <div class="fig">$fig_items</div>
+      <p>Dot: observed correlation (GLMM); band: 95% of $sims simulations with the relative difficulty fixed.
+      Below it on DevEval (3 sizes) and on CoderUJB (10 and 12 px): the image hurts some items
+      much more than others.</p>
+    </article>
+  </div>
+</section>
+
+</div>
+</main>
+
+<footer class="columns bottom">
+<section class="card">
+  <h2>Conclusions</h2>
+  <div class="body">
+    <ul class="concl">
+      <li>The loss is <b>large</b> in the $n_open open models: $coderujb_mean pp
+      (CoderUJB) and $deveval_mean pp (DevEval), on average.</li>
+      <li>The <b>token savings do not make up for it</b>: with $ratio_min% to $ratio_max% of the tokens,
+      the models lose $rel_min% to $rel_max% of their passes.</li>
+      <li>Claude <b>loses less</b> ($claude_gap_min to $claude_gap_max pp), but it is
+      exploratory and near the ceiling on CoderUJB.</li>
+      <li><b>Next steps:</b> a transcription test, other image layouts [8] and harder
+      benchmarks for the closed models.</li>
+    </ul>
+  </div>
+</section>
+<section class="card">
+  <h2>Limitations</h2>
+  <div class="body">
+    <ol class="lim">
+      <li><b>Few models:</b> $n_open open ones (${size_min}B to ${size_max}B); Claude is
+      exploratory.</li>
+      <li><b>Contamination:</b> Defects4J, the base of CoderUJB, appears in training data [9]; copies of the reference in $coderujb_copied (CoderUJB) and
+      $deveval_copied (DevEval) items; without them, every open-model gap stays negative. Claude on CoderUJB: $claude_text_c%
+      in text, and $flag_sonnet (Sonnet) and $flag_opus (Opus) of $coderujb_items items flagged.</li>
+      <li><b>Narrow construct:</b> completing one function with the repository context; no
+      debugging, review or multi-file editing.</li>
+    </ol>
+  </div>
+</section>
+<section class="card">
+  <h2>References</h2>
+  <div class="body">
+    <ol class="refs">
+      <li>Zeng et al. CoderUJB. 2024.</li>
+      <li>Li et al. DevEval. arXiv:2405.19856, 2024.</li>
+      <li>Shi et al. CodeOCR. arXiv:2602.01785, 2026.</li>
+      <li>glmmTMB, R package, version $glmmtmb.</li>
+      <li>Truong and Koyejo. AI Measurement Science. 2026.</li>
+      <li>Zhong et al. LongCodeOCR. arXiv:2602.00746, 2026.</li>
+      <li>Miller. Adding Error Bars to Evals. arXiv:2411.00640, 2024.</li>
+      <li>Tang et al. CodeShrink. arXiv:2607.29637, 2026.</li>
+      <li>Ramos et al. arXiv:2411.13323, 2024.</li>
+    </ol>
+  </div>
+</section>
+</footer>
+
+</div>
+<pre id="layout-report" hidden></pre>
+<script>
+document.fonts.ready.then(() => {
+  const mm = px => (px * 25.4 / 96).toFixed(1);
+  const overflow = [];
+  const slack = [];
+  document.querySelectorAll('.card .body, .page, .band, .heading, .col, main.columns, footer.columns').forEach(el => {
+    if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) {
+      overflow.push((el.closest('.card')?.querySelector('h2')?.textContent || el.className)
+        + ' by ' + mm(el.scrollHeight - el.clientHeight) + ' mm');
+    }
+  });
+  document.querySelectorAll('.card').forEach(card => {
+    const body = card.querySelector('.body');
+    const used = [...body.children].reduce((h, c) => Math.max(h, c.getBoundingClientRect().bottom), 0);
+    const free = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom) - used;
+    slack.push(card.querySelector('h2').textContent + ': ' + mm(free) + ' mm');
+  });
+  document.getElementById('layout-report').textContent = JSON.stringify({overflow, slack});
+});
+</script>
+</body>
+</html>

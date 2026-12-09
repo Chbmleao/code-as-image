@@ -1,10 +1,11 @@
 """Build the presentation banner (UFM-16) from the result files on main.
 
-    uv run python deliverables/banner/build.py
+    uv run python deliverables/banner/build.py [--lang en]
 
 Writes deliverables/banner/out/banner.pdf (A4, vector, scales to A1/A0),
 deliverables/banner/out/banner_60x90.pdf (2:3, scales to a 60 x 90 cm print) and a PNG of each.
-Every number on the page is read from results/ here; the template only holds wording. Needs Google
+With --lang en the template is banner.en.html and the files are out/banner_en.* and
+out/banner_60x90_en.*, which are not committed. Every number on the page is read from results/ here; the template only holds wording. Needs Google
 Chrome (or CHROME=/path/to/chrome) and pdftoppm.
 """
 
@@ -58,6 +59,51 @@ AUTHORS = "Carlos Henrique Brito Malta Leão"
 
 MINUS = "\u2212"
 
+LANG = "pt"
+# Wording the figures and the number formats need, per language; the templates hold the rest.
+TEXT = {
+    "pt": {
+        "decimal": ",",
+        "thousands": ".",
+        "ci_sep": "; ",
+        "and": " e ",
+        "open_mean": "Média dos abertos",
+        "claude": "Claude (exploratório)",
+        "gap": f"Diferença imagem {MINUS} texto (pp)",
+        "gap_bars": "; barras: IC 95% agrupado por projeto",
+        "text_by": "texto",
+        "corr": "Correlação da dificuldade dos itens entre texto e imagem",
+        "corr_ref": "esperada se a dificuldade não mudasse",
+        "tokens": "Tokens do prompt: imagem / texto (mediana por item, média dos tamanhos)",
+        "logo": "Logo",
+        "pending": "(pendente)",
+    },
+    "en": {
+        "decimal": ".",
+        "thousands": ",",
+        "ci_sep": ", ",
+        "and": " and ",
+        "open_mean": "Open-model mean",
+        "claude": "Claude (exploratory)",
+        "gap": f"Image {MINUS} text gap (pp)",
+        "gap_bars": "; bars: 95% CI clustered by project",
+        "text_by": "text",
+        "corr": "Correlation of item difficulty between text and image",
+        "corr_ref": "expected if difficulty did not change",
+        "tokens": "Prompt tokens: image / text (item median, mean over sizes)",
+        "logo": "Logo",
+        "pending": "(pending)",
+    },
+}
+
+
+def t(key: str) -> str:
+    return TEXT[LANG][key]
+
+
+def thousands(n: int) -> str:
+    return f"{n:,}".replace(",", t("thousands"))
+
 
 def load(rel: str) -> dict:
     return json.loads((RESULTS / rel).read_text())
@@ -72,7 +118,7 @@ CONTAM = load("analysis/contamination.json")
 
 def num(x: float, d: int = 1, sign: bool = False) -> str:
     s = f"{x:+.{d}f}" if sign else f"{x:.{d}f}"
-    return s.replace("-", MINUS).replace(".", ",")
+    return s.replace("-", MINUS).replace(".", t("decimal"))
 
 
 def pp(frac: float, d: int = 1, sign: bool = False) -> str:
@@ -80,8 +126,8 @@ def pp(frac: float, d: int = 1, sign: bool = False) -> str:
 
 
 def ci(lo: float, hi: float) -> str:
-    # semicolon, since the comma is the decimal mark
-    return f"[{pp(lo)}; {pp(hi)}]"
+    # a semicolon where the comma is the decimal mark
+    return f"[{pp(lo)}{t('ci_sep')}{pp(hi)}]"
 
 
 def row(data: dict, bench: str, model: str) -> dict:
@@ -149,7 +195,7 @@ def dot_rows(ax, rows: list[tuple[str, dict]], xlim: tuple[float, float]) -> Non
     ax.set_axisbelow(True)
     for s in ("top", "right", "left"):
         ax.spines[s].set_visible(False)
-    ax.set_xlabel(f"Diferença imagem {MINUS} texto (pp); barras: IC 95% agrupado por projeto")
+    ax.set_xlabel(t("gap") + t("gap_bars"))
 
 
 def legend(ax, **kw) -> None:
@@ -183,7 +229,7 @@ def fig_main() -> str:
         ]
 
     rows = rows_of(OPEN)
-    rows.append(("Média dos abertos", {b: OPEN["benchmarks"][b]["pooled"] for b in BENCHES}))
+    rows.append((t("open_mean"), {b: OPEN["benchmarks"][b]["pooled"] for b in BENCHES}))
     n_open = len(rows)
     rows += rows_of(CLAUDE)
     fig, ax = plt.subplots(figsize=(4.1, 1.55))
@@ -197,7 +243,7 @@ def fig_main() -> str:
     ax.text(
         XLIM[0] + 1,
         n_open - 0.5 + 0.08,
-        "Claude (exploratório)",
+        t("claude"),
         va="top",
         fontsize=6.4,
         color="#8a4b00",
@@ -227,7 +273,7 @@ def fig_items() -> str:
                 solid_capstyle="butt",
             )
             ax.plot(c["observed"], y + off[b], "o", color=COLOR[b], ms=4.2, mec="white", mew=0.6)
-    ax.set_yticks(range(len(SIZES_PX)), [f"texto × {px} px" for px in SIZES_PX])
+    ax.set_yticks(range(len(SIZES_PX)), [f"{t('text_by')} × {px} px" for px in SIZES_PX])
     ax.set_ylim(len(SIZES_PX) - 0.45, -0.55)
     ax.set_xlim(*CORR_XLIM)
     ax.xaxis.set_major_locator(MultipleLocator(0.1))
@@ -236,14 +282,14 @@ def fig_items() -> str:
     ax.set_axisbelow(True)
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
-    ax.set_xlabel("Correlação da dificuldade dos itens entre texto e imagem")
+    ax.set_xlabel(t("corr"))
     handles = [
         plt.Line2D([], [], color=COLOR[b], marker="o", lw=0, ms=4.2, mec="white", mew=0.6)
         for b in BENCHES
     ] + [plt.Line2D([], [], color="#c3cad4", lw=4.2, solid_capstyle="butt")]
     ax.legend(
         handles,
-        [BENCH_LABEL[b] for b in BENCHES] + ["esperada se a dificuldade não mudasse"],
+        [BENCH_LABEL[b] for b in BENCHES] + [t("corr_ref")],
         frameon=False,
         ncol=3,
         loc="lower center",
@@ -290,8 +336,8 @@ def fig_tokens() -> str:
     ax.set_axisbelow(True)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
-    ax.set_xlabel("Tokens do prompt: imagem / texto (mediana por item, média dos tamanhos)")
-    ax.set_ylabel(f"Diferença imagem {MINUS} texto (pp)")
+    ax.set_xlabel(t("tokens"))
+    ax.set_ylabel(t("gap"))
     model_handles = [
         plt.Line2D([], [], color="#6b7684", marker=markers[n], lw=0, ms=4.6) for n in names
     ]
@@ -318,7 +364,7 @@ def values() -> dict[str, str]:
 
     for b in BENCHES:
         B = OPEN["benchmarks"][b]
-        v[f"{b}_items"] = f"{B['n_items']:,}".replace(",", ".")
+        v[f"{b}_items"] = thousands(B["n_items"])
         v[f"{b}_projects"] = str(B["n_clusters"])
         pooled = B["pooled"]
         v[f"{b}_mean"] = pp(pooled["est"])
@@ -330,7 +376,7 @@ def values() -> dict[str, str]:
     v["temp_open"] = num(OPEN_TEMPERATURE, 1)
     assert len(CLAUDE["settings"]["runs"]) == LINE_RUNS
     v["runs"] = str(LINE_RUNS)
-    v["claude_models"] = " e ".join(cnames)
+    v["claude_models"] = t("and").join(cnames)
     for k, px in zip(("px1", "px2", "px3"), SIZES_PX):
         v[k] = str(px)
     conds = set(OPEN["benchmarks"]["coderujb"]["rates"])
@@ -339,7 +385,7 @@ def values() -> dict[str, str]:
     mains = [r for b in BENCHES for r in OPEN["benchmarks"][b]["main"]]
     assert all(r["cluster"]["hi"] < 0 and r["holm"] < 0.05 for r in mains)
     v["n_gaps"] = str(len(mains))
-    v["holm_max"] = f"{max(r['holm'] for r in mains):.2g}".replace(".", ",")
+    v["holm_max"] = f"{max(r['holm'] for r in mains):.2g}".replace(".", t("decimal"))
 
     # result 2: what the image saves against what it loses
     ratios, rel = {}, {}
@@ -375,7 +421,7 @@ def values() -> dict[str, str]:
         for b in BENCHES
     }
     assert below == {"coderujb": [10, 12], "deveval": [10, 12, 14]}, below
-    v["sims"] = f"{GLMM['settings']['sims']:,}".replace(",", ".")
+    v["sims"] = thousands(GLMM["settings"]["sims"])
 
     # limitations
     for b in BENCHES:
@@ -387,8 +433,8 @@ def values() -> dict[str, str]:
     v["glmmtmb"] = g["glmmTMB"]
 
     v["authors"] = AUTHORS
-    v["logo_left"] = logo("ufmg", "Logo UFMG")
-    v["logo_right"] = logo("ppgcc", "Logo PPGCC")
+    v["logo_left"] = logo("ufmg", f"{t('logo')} UFMG")
+    v["logo_right"] = logo("ppgcc", f"{t('logo')} PPGCC")
     return v
 
 
@@ -398,7 +444,7 @@ def logo(stem: str, label: str) -> str:
         if p.exists():
             data = base64.b64encode(p.read_bytes()).decode()
             return f'<img alt="{label}" src="data:{mime};base64,{data}">'
-    return f'<div class="placeholder">{label}<br>(pendente)</div>'
+    return f'<div class="placeholder">{label}<br>{t("pending")}</div>'
 
 
 def font_faces() -> str:
@@ -466,6 +512,12 @@ def fix_pdf_dates(pdf: Path) -> None:
 
 
 def main() -> None:
+    global LANG
+    args = sys.argv[1:]
+    if args not in ([], ["--lang", "pt"], ["--lang", "en"]):
+        sys.exit("usage: build.py [--lang pt|en]")
+    LANG = args[1] if args else "pt"
+    suffix = "" if LANG == "pt" else f"_{LANG}"
     setup_matplotlib()
     v = values()
     v |= {
@@ -475,9 +527,10 @@ def main() -> None:
         "font_faces": font_faces(),
     }
     css = (HERE / "banner.css").read_text()
-    template = Template((HERE / "banner.html").read_text())
+    template = Template((HERE / f"banner{suffix.replace('_', '.')}.html").read_text())
     OUT.mkdir(exist_ok=True)
-    for stem, (w, h, extra) in PAGES.items():
+    for name, (w, h, extra) in PAGES.items():
+        stem = name + suffix
         size = f"@page {{ size: {w}mm {h}mm; }}\n.page {{ width: {w}mm; height: {h}mm; }}\n"
         page = OUT / f"{stem}.html"
         page.write_text(template.substitute(v, css=css + size + extra))
